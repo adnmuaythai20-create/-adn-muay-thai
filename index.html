@@ -213,6 +213,76 @@ tr:hover td{background:#fafcff}
   .search,.flt{max-width:none;flex:1}
   .bar .lab{width:96px}
 }
+
+/* ===== Module Compta (v2.2) ===== */
+.cp-sub{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}
+.cp-sub button{border:1.4px solid #dbe4f0;background:#fff;color:var(--deep);padding:7px 12px;border-radius:20px;font-weight:700;font-size:13px}
+.cp-sub button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+.cp-test{background:#fff3cd;border:2px dashed #e0a800;color:#7a5a00;border-radius:10px;padding:8px 12px;font-weight:700;margin-bottom:12px;font-size:13px}
+.cp-amt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cp-in{color:var(--ok);font-weight:700}
+.cp-out{color:var(--no);font-weight:700}
+.cp-badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.cp-badge.ok{background:#e6f6ec;color:#1f7a45}
+.cp-badge.no{background:#fde8ec;color:#b42340}
+.cp-badge.wait{background:#fff0db;color:#a96a06}
+.cp-badge.grey{background:#eef1f5;color:#5A626C}
+.cp-badge.blue{background:#e7f0ff;color:#1763C0}
+.cp-act{white-space:nowrap}
+.cp-act .btn{margin:2px 2px 2px 0}
+.modal.cp-wide{max-width:820px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.cp-lines td{padding:4px}
+.cp-lines input{padding:7px 8px}
+.cp-total{font-size:17px;font-weight:800;color:var(--deep);text-align:right;margin-top:8px}
+.cp-kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+.cp-kv b{color:var(--deep)}
+.cp-check{display:flex;align-items:center;gap:8px;font-size:13.5px;margin:6px 0}
+.cp-check input{width:auto}
+.cp-sig{max-height:70px;max-width:220px;display:block;margin-top:6px;border:1px dashed var(--bd);border-radius:6px;background:#fff}
+.cp-show-m{display:none}
+@media(max-width:640px){.grid3{grid-template-columns:1fr}.cp-hide-m{display:none}.cp-show-m{display:inline-block}
+  .navwrap{flex-wrap:wrap}.nav{flex-basis:100%;order:2}.season{order:1;padding-top:8px}
+  #main .tile .k{font-size:20px!important}}
+
+/* Zone d'impression : document affiché en plein écran puis imprimé */
+#cpPrint{position:fixed;inset:0;z-index:300;background:#5b6573;overflow:auto;display:none}
+#cpPrint.show{display:block}
+#cpPrint .cp-pbar{position:sticky;top:0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:var(--deep);color:#fff;z-index:2}
+#cpPrint .cp-pbar span{font-size:12.5px;color:#cfe0f5}
+#cpPrint .cp-sheet{background:#fff;color:#111;width:210mm;max-width:100%;min-height:290mm;margin:16px auto;padding:14mm 14mm;box-shadow:0 6px 30px rgba(0,0,0,.35);font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.4}
+.cp-doc h1{font-size:17pt;margin:0 0 2mm;color:#0E3A6B}
+.cp-doc .hd{display:flex;gap:5mm;align-items:center;border-bottom:2px solid #0E3A6B;padding-bottom:4mm;margin-bottom:5mm}
+.cp-doc .hd img{width:22mm;height:22mm;border-radius:50%;object-fit:cover}
+.cp-doc .hd .org b{font-size:13pt;color:#0E3A6B}
+.cp-doc .hd .org{font-size:9.5pt;line-height:1.35}
+.cp-doc .box{border:1px solid #333;padding:3mm 4mm;margin:3mm 0}
+.cp-doc .box h3{margin:0 0 2mm;font-size:10.5pt;color:#0E3A6B;border-bottom:1px solid #999;padding-bottom:1mm}
+.cp-doc.compact{font-size:10pt;line-height:1.3}
+.cp-doc.compact p{margin:1.6mm 0}
+.cp-doc.compact .box{margin:2mm 0;padding:2.5mm 4mm}
+.cp-doc .ck{display:inline-block;margin-right:5mm;white-space:nowrap}
+.cp-doc table{width:100%;border-collapse:collapse;font-size:10pt}
+.cp-doc th,.cp-doc td{border:1px solid #888;padding:2mm;text-align:left;position:static;background:none;color:#111;text-transform:none;letter-spacing:0;font-size:10pt}
+.cp-doc th{background:#e9edf3!important}
+.cp-doc .r{text-align:right}
+.cp-doc .small{font-size:8.5pt;color:#333}
+.cp-doc .big{font-size:13pt;font-weight:bold}
+.cp-doc .two{display:flex;gap:6mm}
+.cp-doc .two>div{flex:1}
+.cp-doc .sigzone{margin-top:5mm;display:flex;justify-content:flex-end;break-inside:avoid}
+.cp-doc .sigzone>div{width:75mm;text-align:center}
+.cp-doc .sigzone img{max-height:22mm;max-width:60mm}
+@media print{
+  @page{size:A4;margin:10mm}
+  body.cp-printing>*:not(#cpPrint){display:none!important}
+  body.cp-printing #cpPrint{position:static;display:block;background:#fff;overflow:visible}
+  body.cp-printing #cpPrint .cp-pbar{display:none}
+  body.cp-printing #cpPrint .cp-sheet{box-shadow:none;margin:0;padding:0;width:auto;min-height:0}
+  body.cp-printing #syncBadge,body.cp-printing #app-version{display:none!important}
+  body.cp-printing::before,body.cp-printing::after{display:none!important;content:none!important}
+}
+
 </style>
   <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#c8a84b">
@@ -266,7 +336,8 @@ tr:hover td{background:#fafcff}
 /* =========================================================
    ADN Muay-Thaï 2.0 — Gestion du club (données locales)
    ========================================================= */
-const KEY="adn_club_v1";
+const ADN_TEST=/[?&]test=1(&|$)/.test(location.search);
+const KEY=ADN_TEST?"adn_club_v1_test":"adn_club_v1";
 const CATS=[
   {id:"jeunes",lab:"Jeunes (8-11)",cls:"j"},
   {id:"adultes",lab:"Adultes / Tous niveaux",cls:"a"},
@@ -349,7 +420,7 @@ function save(){
   autoBackupCheck();
   try{localStorage.setItem(KEY,JSON.stringify(ROOT));}catch(e){SAVE_OK=false;}
   // Push cloud automatique à chaque sauvegarde
-  if(typeof pushCloud==='function')pushCloud(false);
+  if(typeof pushCloud==='function'){try{pushCloud(false);}catch(e){}}
   // Marquer la dernière sauvegarde
   ROOT._lastSave=new Date().toISOString();
 }
@@ -1988,11 +2059,19 @@ function cloudInit(){
     firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(function(){});
     DBF=firebase.firestore();
     try{DBF.enablePersistence({synchronizeTabs:true}).catch(function(){});}catch(e){}
-    CLOUD_DOC=DBF.collection('clubs').doc('main');
+    CLOUD_DOC=DBF.collection('clubs').doc(ADN_TEST?'test_main':'main');
     firebase.auth().onAuthStateChanged(function(u){ if(u){hideLogin();startSync(u);} else {cloudReady=false;showLogin();setSyncStatus('out');} });
   }catch(e){setSyncStatus('local');}
 }
 function startSync(user){
+  if(ADN_TEST&&!window._adnTestSeeded){
+    window._adnTestSeeded=true;setSyncStatus('co');
+    CLOUD_DOC.get().then(function(t){
+      if(t.exists)return;
+      return DBF.collection('clubs').doc('main').get().then(function(m){if(m.exists)return CLOUD_DOC.set(m.data());});
+    }).then(function(){startSync(user);},function(){startSync(user);});
+    return;
+  }
   setSyncStatus('co');
   if(unsub)unsub();
   unsub=CLOUD_DOC.onSnapshot(function(snap){
@@ -2004,6 +2083,7 @@ function startSync(user){
       save();
       pushCloud(true);
       setSyncStatus('sync');
+      inboxStart();
       renderSeasonUI();render();
       return;
     }
@@ -2050,6 +2130,7 @@ function startSync(user){
       renderSeasonUI();render();
     }
     setSyncStatus('sync');
+    inboxStart();
   }, function(err){ setSyncStatus('off'); });
 }
 function pushCloud(force){
@@ -2060,6 +2141,66 @@ function pushCloud(force){
     CLOUD_DOC.set({root:JSON.stringify(ROOT),_token:myToken,_by:(firebase.auth().currentUser||{}).email||'',_at:firebase.firestore.FieldValue.serverTimestamp()})
       .then(function(){setSyncStatus('sync');}).catch(function(){setSyncStatus('off');});
   }, force?0:800);
+}
+/* ===================== BOÎTE AUX LETTRES DES INSCRIPTIONS (v2.3) =====================
+   Le formulaire en ligne dépose chaque demande dans la collection « inscriptions ».
+   L'application l'ajoute aux adhérents de la saison la plus récente, l'enregistre dans
+   Firebase, puis vide la boîte (seulement une fois l'enregistrement confirmé).
+   En mode test : la boîte est lue mais jamais vidée. */
+let inboxUnsub=null, inboxBusy=false, inboxDenied=false;
+function inboxStart(){
+  if(inboxUnsub||inboxDenied||!DBF)return;
+  try{
+    inboxUnsub=DBF.collection('inscriptions').onSnapshot(function(qs){
+      if(!qs.empty)inboxImport(qs.docs);
+    },function(){inboxUnsub=null;inboxDenied=true;});
+  }catch(e){}
+}
+function inboxStop(){if(inboxUnsub){inboxUnsub();inboxUnsub=null;}}
+function inboxKey(x){return (x.nom||'').trim().toLowerCase()+'|'+(x.prenom||'').trim().toLowerCase();}
+function inboxImport(docs){
+  if(inboxBusy||!CLOUD_DOC||!firebase.auth().currentUser)return;
+  const seasons=Object.keys(ROOT.seasons).sort();
+  const target=seasons[seasons.length-1];
+  const S=ROOT.seasons[target];if(!S)return;
+  if(!Array.isArray(S.members))S.members=[];
+  const toDelete=[],noms=[];
+  docs.forEach(function(doc){
+    const m=doc.data()||{};
+    toDelete.push(doc.ref);
+    if(!(m.nom||'').trim()&&!(m.prenom||'').trim())return;          // dépôt vide : ignoré
+    if(S.members.some(function(x){return x.inscriptionId===doc.id;}))return; // déjà importé
+    const fiche={};
+    Object.keys(m).forEach(function(k){if(k!=='_recu'&&k!=='id')fiche[k]=m[k];});
+    fiche.inscriptionId=doc.id;
+    const ex=S.members.find(function(x){return inboxKey(x)===inboxKey(fiche);});
+    if(ex){
+      // Adhérent déjà connu : on complète sa fiche sans toucher à son paiement ni à son rôle
+      ['paid','montant','inscrit','notes','bureau','coach','num'].forEach(function(k){if(k in ex)delete fiche[k];});
+      Object.assign(ex,fiche);
+    }else{
+      S.members.push(Object.assign({id:uid(),paid:false,montant:'200',inscrit:today(),notes:''},fiche));
+    }
+    noms.push(((fiche.prenom||'')+' '+(fiche.nom||'')).trim());
+  });
+  if(!toDelete.length)return;
+  if(!noms.length){                             // rien de nouveau : on vide seulement la boîte
+    if(!ADN_TEST){inboxBusy=true;Promise.all(toDelete.map(function(r){return r.delete();})).then(function(){inboxBusy=false;},function(){inboxBusy=false;});}
+    return;
+  }
+  inboxBusy=true;
+  if(ROOT.seasons[ROOT.current])syncDB();
+  try{localStorage.setItem(KEY,JSON.stringify(ROOT));}catch(e){}
+  if(noms.length){toast('📋 Nouvelle inscription : '+noms.join(', ')+' (saison '+target+')');if(!document.querySelector('#modalRoot .overlay'))render();}
+  clearTimeout(pushT);
+  myToken=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  CLOUD_DOC.set({root:JSON.stringify(ROOT),_token:myToken,_by:(firebase.auth().currentUser||{}).email||'',_at:firebase.firestore.FieldValue.serverTimestamp()})
+    .then(function(){
+      setSyncStatus('sync');
+      if(ADN_TEST)return;                       // mode test : on ne vide jamais la vraie boîte
+      return Promise.all(toDelete.map(function(r){return r.delete();}));
+    })
+    .then(function(){inboxBusy=false;},function(){inboxBusy=false;setSyncStatus('off');});
 }
 const _saveLocal=save;
 save=function(){_saveLocal();try{if(typeof firebase!=='undefined'&&firebase.apps.length&&firebase.auth().currentUser)pushCloud(false);}catch(e){}};
@@ -2107,6 +2248,761 @@ window.addEventListener('beforeunload',function(){
 });
 </script>
 
+<script>
+/* =========================================================
+   ADN Muay-Thaï 2.0 — MODULE COMPTABILITÉ (v2.2 — nov. 2026)
+   Journal recettes/dépenses, cotisations, dons & reçus fiscaux,
+   devis -> factures, bilan. Données dans un document Firestore
+   SÉPARÉ (clubs/compta) : l'ancienne version de l'application
+   et le formulaire d'inscription ne peuvent pas les effacer.
+   ========================================================= */
+var CPT=(function(){
+const TEST=(typeof ADN_TEST!=='undefined')&&ADN_TEST;
+const LKEY=TEST?'adn_compta_v1_test':'adn_compta_v1';
+const DOCNAME=TEST?'test_compta':'compta';
+const COLLS=['ecritures','cotisations','dons','devis','factures'];
+const CAT_REC=['Cotisations','Dons','Subventions','Licences (part adhérent)','Manifestations / buvette','Prestations / ventes (factures)','Sponsoring / mécénat','Autres recettes'];
+const CAT_DEP=['Licences & assurance fédération','Matériel sportif','Location de salle','Compétitions & déplacements','Défraiements / rémunérations','Fournitures & bureau','Communication','Assurances','Frais bancaires','Autres dépenses'];
+const MODES=['Chèque','Prélèvement','Virement','Espèces','Carte bancaire'];
+const ORG_TYPES=[
+  {id:'ig',lab:"Œuvre ou organisme d'intérêt général"},
+  {id:'rup',lab:"Association ou fondation reconnue d'utilité publique"},
+  {id:'autre',lab:"Autre organisme (préciser dans l'objet)"}
+];
+const DEF_SETTINGS={
+  nom:"ADN Muay-Thaï 2.0", adresse:"5 rue de l'Océan", cp:"97425", ville:"Les Avirons",
+  siret:"99534713500015", rna:"W9R2011553", email:"", tel:"",
+  objet:"Pratique, enseignement et promotion du Muay-Thaï",
+  orgType:'ig', interetGeneral:true,
+  signNom:"", signQualite:"Président(e)", tresorier:"", signImg:"",
+  tvaMention:"TVA non applicable, article 293 B du CGI",
+  penalites:"Paiement à réception. Pour les clients professionnels : en cas de retard, pénalités au taux de 3 fois le taux d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.",
+  iban:"", bic:"", debutSaison:9, soldeInitial:"0", soldeDate:"", u:0
+};
+function blank(){return {version:1,settings:Object.assign({},DEF_SETTINGS),ecritures:[],cotisations:[],dons:[],devis:[],factures:[]};}
+function norm(p){
+  const b=blank(); if(!p||typeof p!=='object')return b;
+  b.settings=Object.assign({},DEF_SETTINGS,p.settings||{});
+  COLLS.forEach(c=>{b[c]=Array.isArray(p[c])?p[c]:[];});
+  return b;
+}
+function load(){try{const r=localStorage.getItem(LKEY);if(r)return norm(JSON.parse(r));}catch(e){}return blank();}
+let CP=load();
+let sub='journal', period=null, jType='', jSearch='', cotFilter='', donYear=String(new Date().getFullYear());
+
+/* ---------- utilitaires ---------- */
+const now=()=>Date.now();
+function live(c){return CP[c].filter(x=>!x.del);}
+function byId(c,id){return CP[c].find(x=>x.id===id);}
+function num(v){if(typeof v==='number')return v;const n=parseFloat((''+(v||'')).replace(/\s/g,'').replace(',','.'));return isNaN(n)?0:Math.round(n*100)/100;}
+function eur(n){return num(n).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});}
+function eurPlain(n){return num(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function v(id){const e=document.getElementById(id);return e?(e.type==='checkbox'?e.checked:e.value):'';}
+function sel(opts,cur){return opts.map(o=>{const val=typeof o==='object'?o.v:o,lab=typeof o==='object'?o.l:o;return `<option value="${esc(val)}" ${String(val)===String(cur)?'selected':''}>${esc(lab)}</option>`;}).join('');}
+function addDays(iso,d){const t=new Date(iso||today());t.setDate(t.getDate()+d);return t.toISOString().slice(0,10);}
+function yearOf(iso){return (iso||today()).slice(0,4);}
+function nextNum(prefix,coll,field,year){
+  let max=0;const re=new RegExp('^'+prefix+'-'+year+'-(\\d+)$');
+  CP[coll].forEach(x=>{const m=re.exec(x[field]||'');if(m)max=Math.max(max,parseInt(m[1],10));});
+  return prefix+'-'+year+'-'+String(max+1).padStart(3,'0');
+}
+function memberName(m){return ((m.prenom||'')+' '+(m.nom||'')).trim();}
+
+/* ---------- montant en lettres ---------- */
+const U=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+const T=['','dix','vingt','trente','quarante','cinquante','soixante','soixante','quatre-vingt','quatre-vingt'];
+function lt100(n){
+  if(n<20)return U[n];
+  const d=Math.floor(n/10),u=n%10;
+  if(d===7||d===9){const r=10+u;return T[d]+(d===7&&u===1?' et ':'-')+U[r];}
+  if(u===0)return T[d]+(d===8?'s':'');
+  if(u===1&&d!==8)return T[d]+' et un';
+  return T[d]+'-'+U[u];
+}
+function lt1000(n,plural){
+  const c=Math.floor(n/100),r=n%100;let s='';
+  if(c>0){s=(c>1?U[c]+' ':'')+'cent'+(c>1&&r===0&&plural?'s':'');}
+  if(r>0)s+=(s?' ':'')+lt100(r);
+  if(!plural)s=s.replace(/quatre-vingts$/,'quatre-vingt');
+  return s;
+}
+function enLettres(n){
+  n=Math.floor(n);if(n===0)return 'zéro';
+  const parts=[];const mil=Math.floor(n/1e6),k=Math.floor((n%1e6)/1000),r=n%1000;
+  if(mil)parts.push(lt1000(mil,true)+' million'+(mil>1?'s':''));
+  if(k)parts.push(k===1?'mille':lt1000(k,false)+' mille');
+  if(r)parts.push(lt1000(r,true));
+  return parts.join(' ');
+}
+function euroLettres(x){
+  x=Math.round(num(x)*100);const e=Math.floor(x/100),c=x%100;
+  let s=enLettres(e)+(e>0&&e%1e6===0?" d'euros":' euro'+(e>1?'s':''));
+  if(c)s+=' et '+enLettres(c)+' centime'+(c>1?'s':'');
+  return s;
+}
+
+/* ---------- périodes ---------- */
+function seasonRange(s){const y=parseInt(s,10);const m=parseInt(CP.settings.debutSaison||9,10);const p=n=>String(n).padStart(2,'0');
+  const start=y+'-'+p(m)+'-01';const end=new Date(y+1,m-1,0);return [start,end.getFullYear()+'-'+p(end.getMonth()+1)+'-'+p(end.getDate())];}
+function periods(){
+  const out=[];Object.keys(ROOT.seasons).sort().reverse().forEach(s=>out.push({v:'s:'+s,l:'Saison '+s}));
+  const ys=new Set([String(new Date().getFullYear())]);live('ecritures').forEach(e=>ys.add(yearOf(e.date)));
+  [...ys].sort().reverse().forEach(y=>out.push({v:'y:'+y,l:'Année civile '+y}));
+  out.push({v:'all',l:'Toutes les écritures'});return out;
+}
+function range(p){
+  p=p||period||('s:'+ROOT.current);
+  if(p==='all')return ['0000-01-01','9999-12-31'];
+  if(p.startsWith('y:'))return [p.slice(2)+'-01-01',p.slice(2)+'-12-31'];
+  return seasonRange(p.slice(2));
+}
+function inRange(d,r){return d>=r[0]&&d<=r[1];}
+function periodLabel(p){p=p||period||('s:'+ROOT.current);const o=periods().find(x=>x.v===p);return o?o.l:p;}
+
+/* ---------- sauvegarde locale + cloud ---------- */
+let cdoc=null,unsub=null,myTok='',pushT=null,status='local';
+function persist(){try{localStorage.setItem(LKEY,JSON.stringify(CP));}catch(e){toast("⚠ Mémoire du navigateur pleine : exportez une sauvegarde.");}}
+function saveCP(){persist();push(false);}
+function touch(rec){rec.u=now();return rec;}
+function merge(a,b){
+  const out=blank();
+  out.settings=((b.settings&&b.settings.u)||0)>((a.settings&&a.settings.u)||0)?Object.assign({},DEF_SETTINGS,b.settings):Object.assign({},DEF_SETTINGS,a.settings);
+  COLLS.forEach(c=>{
+    const m=new Map();
+    (a[c]||[]).forEach(x=>m.set(x.id,x));
+    (b[c]||[]).forEach(x=>{const o=m.get(x.id);if(!o||(x.u||0)>(o.u||0))m.set(x.id,x);});
+    out[c]=[...m.values()];
+  });
+  return out;
+}
+function canCloud(){try{return typeof firebase!=='undefined'&&firebase.apps.length&&firebase.auth().currentUser&&typeof DBF!=='undefined'&&DBF;}catch(e){return false;}}
+function push(force){
+  if(!canCloud()||!cdoc)return;
+  clearTimeout(pushT);
+  pushT=setTimeout(function(){
+    myTok=uid();
+    cdoc.set({data:JSON.stringify(CP),_token:myTok,_by:(firebase.auth().currentUser||{}).email||'',_at:firebase.firestore.FieldValue.serverTimestamp()})
+      .then(()=>{status='sync';}).catch(()=>{status='off';});
+  },force?0:700);
+}
+function start(){
+  if(!canCloud())return;
+  if(unsub)unsub();
+  cdoc=DBF.collection('clubs').doc(DOCNAME);
+  unsub=cdoc.onSnapshot(function(snap){
+    if(snap.metadata.hasPendingWrites)return;
+    if(!snap.exists){push(true);return;}
+    const d=snap.data();status='sync';
+    if(d._token&&d._token===myTok)return;
+    let remote;try{remote=norm(JSON.parse(d.data||'{}'));}catch(e){return;}
+    const merged=merge(CP,remote);
+    const sm=JSON.stringify(merged),changed=sm!==JSON.stringify(CP);
+    CP=merged;persist();
+    if(sm!==JSON.stringify(remote))push(true);
+    if(changed&&typeof CUR!=='undefined'&&CUR==='compta'&&!document.querySelector('#modalRoot .overlay'))render();
+  },function(){status='off';});
+}
+function stop(){if(unsub){unsub();unsub=null;}}
+
+/* ---------- écritures ---------- */
+function addEcriture(o){
+  const e=touch(Object.assign({id:uid(),date:today(),type:'recette',cat:'',libelle:'',tiers:'',mode:'',ref:'',montant:0,pointe:false,link:null},o));
+  CP.ecritures.push(e);return e;
+}
+function delRec(c,id){const r=byId(c,id);if(r){r.del=true;touch(r);}}
+
+/* ===================== PAGE PRINCIPALE ===================== */
+function page(m){
+  if(!period)period='s:'+ROOT.current;
+  const tabs=[['journal','📒 Journal'],['cotis','👥 Cotisations'],['dons','🎁 Dons & reçus fiscaux'],['devis','🧾 Devis & factures'],['bilan','📊 Bilan'],['reglages','⚙️ Réglages & sauvegarde']];
+  m.innerHTML=(TEST?`<div class="cp-test">🧪 MODE TEST — vous travaillez sur une copie des données. Rien ne touche la vraie base.</div>`:'')+
+    sectionTitle('💰','Comptabilité',`<span class="muted" style="font-size:12px">${canCloud()?'☁ Synchronisée':'💾 Locale (connexion requise pour synchroniser)'}</span>`)+
+    `<div class="cp-sub">${tabs.map(t=>`<button class="${sub===t[0]?'on':''}" onclick="CPT.go('${t[0]}')">${t[1]}</button>`).join('')}</div><div id="cpBody"></div>`;
+  const b=document.getElementById('cpBody');
+  ({journal:pJournal,cotis:pCotis,dons:pDons,devis:pDevis,bilan:pBilan,reglages:pReglages}[sub])(b);
+}
+function go2(s){sub=s;render();}
+function rerender(){if(CUR==='compta')render();}
+
+/* ===================== JOURNAL ===================== */
+function totals(r){let rec=0,dep=0;live('ecritures').forEach(e=>{if(!inRange(e.date,r))return;if(e.type==='recette')rec+=num(e.montant);else dep+=num(e.montant);});return {rec,dep,sol:rec-dep};}
+function tresorerie(){let s=num(CP.settings.soldeInitial);const d0=CP.settings.soldeDate||'0000-01-01';live('ecritures').forEach(e=>{if(e.date>=d0)s+=(e.type==='recette'?1:-1)*num(e.montant);});return s;}
+function pJournal(b){
+  const r=range();const t=totals(r);
+  let list=live('ecritures').filter(e=>inRange(e.date,r));
+  if(jType)list=list.filter(e=>e.type===jType);
+  if(jSearch){const q=jSearch.toLowerCase();list=list.filter(e=>(e.libelle+' '+e.tiers+' '+e.cat+' '+e.ref).toLowerCase().includes(q));}
+  list.sort((a,b)=>b.date.localeCompare(a.date)||(b.u||0)-(a.u||0));
+  b.innerHTML=`
+  <div class="tiles" style="margin-bottom:16px">
+    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(t.rec)}</div><div class="l">Recettes — ${esc(periodLabel())}</div></div>
+    <div class="tile"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(t.dep)}</div><div class="l">Dépenses — ${esc(periodLabel())}</div></div>
+    <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px;color:${t.sol<0?'var(--no)':'var(--deep)'}">${eur(t.sol)}</div><div class="l">Résultat de la période</div></div>
+    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k" style="font-size:24px">${eur(tresorerie())}</div><div class="l">Trésorerie actuelle (banque + caisse)</div></div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <select class="flt" onchange="CPT.setPeriod(this.value)">${sel(periods(),period)}</select>
+      <select class="flt" onchange="CPT.setJType(this.value)">${sel([{v:'',l:'Recettes et dépenses'},{v:'recette',l:'Recettes'},{v:'depense',l:'Dépenses'}],jType)}</select>
+      <input class="search" placeholder="Rechercher…" value="${esc(jSearch)}" oninput="CPT.setJSearch(this.value)" id="cpJs">
+      <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn ok sm" onclick="CPT.editEcr(null,'recette')">+ Recette</button>
+        <button class="btn alt sm" onclick="CPT.editEcr(null,'depense')">+ Dépense</button>
+        <button class="btn o sm" onclick="CPT.csvJournal()">⬇ Excel</button>
+      </div>
+    </div>
+    ${list.length?`<div class="tablewrap"><table><thead><tr><th>Date</th><th class="cp-hide-m">Catégorie</th><th>Libellé</th><th class="cp-hide-m">Mode / réf.</th><th style="text-align:right">Montant</th><th title="Pointé avec le relevé bancaire">✓</th><th></th></tr></thead><tbody>
+    ${list.map(e=>`<tr>
+      <td style="white-space:nowrap">${frDate(e.date)}</td>
+      <td class="cp-hide-m"><span class="cp-badge ${e.type==='recette'?'ok':'no'}">${esc(e.cat||'—')}</span></td>
+      <td><span class="cp-show-m cp-badge ${e.type==='recette'?'ok':'no'}" style="margin-bottom:3px">${esc(e.cat||'—')}</span>${esc(e.libelle)}${e.tiers?`<div class="muted" style="font-size:12px">${esc(e.tiers)}</div>`:''}${e.link?`<div class="muted" style="font-size:11.5px">🔗 ${({cot:'Cotisation',don:'Don',fac:'Facture'})[e.link.k]||''}</div>`:''}</td>
+      <td class="cp-hide-m">${esc(e.mode||'')}${e.ref?` <span class="muted">n° ${esc(e.ref)}</span>`:''}</td>
+      <td class="cp-amt ${e.type==='recette'?'cp-in':'cp-out'}">${e.type==='recette'?'+':'−'} ${eur(e.montant)}</td>
+      <td><input type="checkbox" style="width:auto" ${e.pointe?'checked':''} onchange="CPT.pointe('${e.id}',this.checked)" title="Pointé avec le relevé"></td>
+      <td class="cp-act"><button class="iconbtn" onclick="CPT.editEcr('${e.id}')" title="Modifier">✏️</button>${e.link?'':`<button class="iconbtn" onclick="CPT.delEcr('${e.id}')" title="Supprimer">🗑</button>`}</td>
+    </tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>Aucune écriture sur cette période.</b><br>Ajoutez une recette ou une dépense. Les cotisations, dons et factures encaissés s'ajoutent tout seuls.</div>`}
+  </div>`;
+}
+function editEcr(id,type){
+  const e=id?byId('ecritures',id):{date:today(),type:type||'recette',cat:'',libelle:'',tiers:'',mode:'Chèque',ref:'',montant:'',notes:''};
+  if(id&&e.link){toast("Écriture liée : modifiez-la depuis l'onglet "+({cot:'Cotisations',don:'Dons & reçus',fac:'Devis & factures'})[e.link.k]+'.');return;}
+  const cats=e.type==='recette'?CAT_REC:CAT_DEP;
+  openModal((id?'Modifier':'Nouvelle')+(e.type==='recette'?' recette':' dépense'),`
+    <div class="grid2">
+      <div class="field"><label>Date</label><input type="date" id="ce_date" value="${esc(e.date)}"></div>
+      <div class="field"><label>Montant (€)</label><input id="ce_mt" inputmode="decimal" value="${esc(e.montant===''?'':eurPlain(e.montant).replace(/\s/g,''))}" placeholder="0,00"></div>
+    </div>
+    <div class="field"><label>Catégorie</label><select id="ce_cat"><option value="">— Choisir une catégorie —</option>${sel(cats.concat(e.cat&&!cats.includes(e.cat)?[e.cat]:[]),e.cat||'')}</select></div>
+    <div class="field"><label>Libellé</label><input id="ce_lib" value="${esc(e.libelle)}" placeholder="${e.type==='recette'?'ex. Subvention mairie 2026':'ex. Achat gants et paos'}"></div>
+    <div class="field"><label>${e.type==='recette'?'Payeur':'Fournisseur / bénéficiaire'} (facultatif)</label><input id="ce_tiers" value="${esc(e.tiers)}"></div>
+    <div class="grid2">
+      <div class="field"><label>Mode de paiement</label><select id="ce_mode">${sel(MODES,e.mode||'Chèque')}</select></div>
+      <div class="field"><label>N° chèque / référence</label><input id="ce_ref" value="${esc(e.ref)}"></div>
+    </div>
+    <div class="field"><label>Notes</label><input id="ce_notes" value="${esc(e.notes||'')}"></div>`,
+  ()=>{
+    const mt=num(v('ce_mt'));if(!(mt>0)){toast('Indiquez un montant.');return false;}
+    if(!v('ce_cat')){toast('Choisissez une catégorie.');return false;}
+    if(!v('ce_lib').trim()){toast('Indiquez un libellé.');return false;}
+    const o={date:v('ce_date')||today(),montant:mt,cat:v('ce_cat'),libelle:v('ce_lib').trim(),tiers:v('ce_tiers').trim(),mode:v('ce_mode'),ref:v('ce_ref').trim(),notes:v('ce_notes').trim()};
+    if(id){Object.assign(e,o);touch(e);}else addEcriture(Object.assign({type:e.type},o));
+    saveCP();toast('Écriture enregistrée.');setTimeout(rerender,0);
+  });
+}
+function delEcr(id){confirmBox('Supprimer cette écriture ?','',()=>{delRec('ecritures',id);saveCP();rerender();toast('Écriture supprimée.');});}
+function pointe(id,on){const e=byId('ecritures',id);if(e){e.pointe=on;touch(e);saveCP();}}
+function csvJournal(){
+  const r=range();const rows=live('ecritures').filter(e=>inRange(e.date,r)).sort((a,b)=>a.date.localeCompare(b.date));
+  const head=['Date','Type','Catégorie','Libellé','Tiers','Mode','Référence','Recette','Dépense','Pointé'];
+  const q=x=>`"${(x==null?'':String(x)).replace(/"/g,'""')}"`;
+  const lines=rows.map(e=>[frDate(e.date),e.type==='recette'?'Recette':'Dépense',e.cat,e.libelle,e.tiers,e.mode,e.ref,e.type==='recette'?eurPlain(e.montant):'',e.type==='depense'?eurPlain(e.montant):'',e.pointe?'oui':''].map(q).join(';'));
+  download('ADN_journal_'+periodLabel().replace(/[^\w]+/g,'_')+'.csv','﻿'+[head.map(q).join(';'),...lines].join('\n'),'text/csv');
+  toast('Journal exporté (ouvrable avec Excel).');
+}
+
+/* ===================== COTISATIONS ===================== */
+function cotOf(mid,season){return live('cotisations').filter(c=>c.memberId===mid&&c.season===season).sort((a,b)=>b.date.localeCompare(a.date))[0];}
+function pCotis(b){
+  const season=ROOT.current;
+  const rows=DB.members.map(mb=>{const c=cotOf(mb.id,season);return {mb,c,st:mb.paid==='none'?'none':mb.paid===true?'ok':'wait'};});
+  const known=new Set(DB.members.map(x=>x.id));
+  const orphans=live('cotisations').filter(c=>c.season===season&&!known.has(c.memberId));
+  let attendu=0,encaisse=0,nbWait=0;
+  rows.forEach(r=>{if(r.st==='none')return;const mt=num(r.mb.montant||200);attendu+=mt;if(r.st==='ok')encaisse+=r.c?num(r.c.montant):mt;else nbWait++;});
+  let list=rows;if(cotFilter)list=rows.filter(r=>r.st===cotFilter);
+  list.sort((a,b)=>({wait:0,ok:1,none:2}[a.st]-{wait:0,ok:1,none:2}[b.st])||(a.mb.nom||'').localeCompare(b.mb.nom||''));
+  b.innerHTML=`
+  <div class="tiles" style="margin-bottom:16px">
+    <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px">${eur(attendu)}</div><div class="l">Cotisations attendues — saison ${esc(season)}</div></div>
+    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(encaisse)}</div><div class="l">Encaissées</div></div>
+    <div class="tile"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(Math.max(0,attendu-encaisse))}</div><div class="l">Reste à encaisser</div></div>
+    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k">${nbWait}</div><div class="l">Adhérent(s) en attente</div></div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <select class="flt" onchange="CPT.setCotFilter(this.value)">${sel([{v:'',l:'Tous les adhérents'},{v:'wait',l:'En attente de paiement'},{v:'ok',l:'Cotisation réglée'},{v:'none',l:'Sans cotisation (bureau…)'}],cotFilter)}</select>
+      <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn o sm" onclick="CPT.copyLate()">📋 Copier la liste des retardataires</button>
+      </div>
+    </div>
+    <p class="muted" style="font-size:12.5px;margin-top:0">Saison affichée : <b>${esc(season)}</b> (changez-la en haut à droite). « Encaisser » marque la cotisation réglée, l'ajoute au journal et prépare le reçu.</p>
+    ${DB.members.length?`<div class="tablewrap"><table><thead><tr><th>Adhérent</th><th class="cp-hide-m">Catégorie</th><th style="text-align:right">Montant</th><th>Statut</th><th class="cp-hide-m">Paiement</th><th></th></tr></thead><tbody>
+    ${list.map(({mb,c,st})=>`<tr>
+      <td><b>${esc(mb.nom)}</b> ${esc(mb.prenom)}${mb.bureau?`<div class="muted" style="font-size:11.5px">${esc(mb.bureau)}</div>`:''}</td>
+      <td class="cp-hide-m">${mb.cat?`<span class="tag ${catOf(mb.cat).cls}">${esc(catOf(mb.cat).lab)}</span>`:'—'}</td>
+      <td class="cp-amt">${st==='none'?'—':eur(c?c.montant:(mb.montant||200))}</td>
+      <td>${st==='none'?'<span class="cp-badge grey">Sans cotisation</span>':st==='ok'?'<span class="cp-badge ok">✔ Réglée</span>':'<span class="cp-badge no">✘ En attente</span>'}</td>
+      <td class="cp-hide-m" style="font-size:12.5px">${c?`${frDate(c.date)} · ${esc(c.mode)}${c.cheque?' n° '+esc(c.cheque):''}`:(st==='ok'?'<span class="muted">Détail non saisi</span>':'')}</td>
+      <td class="cp-act">${st==='wait'?`<button class="btn ok sm" onclick="CPT.encaisser('${mb.id}')">💶 Encaisser</button>`:''}
+        ${st==='ok'&&!c?`<button class="btn o sm" onclick="CPT.encaisser('${mb.id}')">Compléter</button>`:''}
+        ${c?`<button class="btn sm" onclick="CPT.printCot('${c.id}')">🧾 Reçu</button><button class="iconbtn" title="Annuler l'encaissement" onclick="CPT.annulerCot('${c.id}')">↩️</button>`:''}</td>
+    </tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>Aucun adhérent sur cette saison.</b></div>`}
+    ${orphans.length?`<h3 style="margin-top:16px;font-size:14px">Paiements d'adhérents qui ne sont plus dans la liste</h3><div class="tablewrap"><table><tbody>${orphans.map(c=>`<tr><td>${esc(c.nom)}</td><td>${frDate(c.date)} · ${esc(c.mode)}</td><td class="cp-amt">${eur(c.montant)}</td><td class="cp-act"><button class="btn sm" onclick="CPT.printCot('${c.id}')">🧾 Reçu</button><button class="iconbtn" onclick="CPT.annulerCot('${c.id}')">↩️</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  </div>`;
+}
+function encaisser(mid){
+  const mb=DB.members.find(x=>x.id===mid);if(!mb)return;
+  openModal('Encaisser la cotisation — '+esc(memberName(mb)),`
+    <div class="grid2">
+      <div class="field"><label>Date du paiement</label><input type="date" id="cc_date" value="${today()}"></div>
+      <div class="field"><label>Montant (€)</label><input id="cc_mt" inputmode="decimal" value="${esc(String(mb.montant||'200'))}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Mode de paiement</label><select id="cc_mode">${sel(MODES,'Chèque')}</select></div>
+      <div class="field"><label>N° de chèque / référence</label><input id="cc_chq"></div>
+    </div>
+    <div class="field"><label>Banque (chèque) / remarque</label><input id="cc_bank" placeholder="ex. Crédit Agricole"></div>
+    <p class="muted" style="font-size:12.5px">Saison <b>${esc(ROOT.current)}</b>. La cotisation passera « Réglée » dans la fiche adhérent et une recette sera ajoutée au journal.</p>`,
+  ()=>{
+    const mt=num(v('cc_mt'));if(!(mt>0)){toast('Indiquez un montant.');return false;}
+    const d=v('cc_date')||today(),mode=v('cc_mode'),chq=v('cc_chq').trim(),bank=v('cc_bank').trim();
+    const c=touch({id:uid(),memberId:mb.id,season:ROOT.current,nom:memberName(mb),date:d,montant:mt,mode,cheque:chq,banque:bank,recuNo:nextNum('RC','cotisations','recuNo',yearOf(d))});
+    const e=addEcriture({date:d,type:'recette',cat:'Cotisations',libelle:'Cotisation '+ROOT.current+' — '+memberName(mb),tiers:memberName(mb),mode,ref:chq,montant:mt,link:{k:'cot',id:c.id}});
+    c.ecritureId=e.id;CP.cotisations.push(c);saveCP();
+    mb.paid=true;mb.montant=String(mt).replace('.',',');save();
+    toast('Cotisation encaissée.');setTimeout(()=>{rerender();printCot(c.id);},0);
+  });
+}
+function annulerCot(cid){
+  const c=byId('cotisations',cid);if(!c)return;
+  confirmBox("Annuler l'encaissement de "+esc(c.nom)+' ?',"La recette sera retirée du journal et la cotisation repassera « En attente ». Le numéro de reçu "+esc(c.recuNo)+" ne sera pas réutilisé.",()=>{
+    delRec('cotisations',cid);if(c.ecritureId)delRec('ecritures',c.ecritureId);saveCP();
+    const mb=DB.members.find(x=>x.id===c.memberId);if(mb&&c.season===ROOT.current&&!cotOf(mb.id,c.season)){mb.paid=false;save();}
+    rerender();toast('Encaissement annulé.');
+  });
+}
+function copyLate(){
+  const late=DB.members.filter(x=>x.paid!=='none'&&x.paid!==true).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  if(!late.length){toast('Tout le monde est à jour 👏');return;}
+  const txt='Cotisations en attente — saison '+ROOT.current+'\n'+late.map(x=>'• '+memberName(x)+' — '+eur(x.montant||200)+(x.tel?' — '+x.tel:'')).join('\n');
+  const done=()=>toast(late.length+' retardataire(s) copié(s). Collez dans WhatsApp ou un e-mail.');
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>showText(txt));else showText(txt);
+}
+function showText(t){openModal('Liste à copier',`<textarea style="height:240px">${esc(t)}</textarea>`,()=>{});}
+
+/* ===================== DONS & REÇUS FISCAUX ===================== */
+function pDons(b){
+  const years=new Set([String(new Date().getFullYear())]);live('dons').forEach(d=>years.add(yearOf(d.date)));
+  const list=live('dons').filter(d=>yearOf(d.date)===donYear).sort((a,b)=>b.date.localeCompare(a.date));
+  const recus=list.filter(d=>d.recu);
+  const totNum=recus.filter(d=>d.nature!=='nature').reduce((s,d)=>s+num(d.montant),0);
+  const totNat=recus.filter(d=>d.nature==='nature').reduce((s,d)=>s+num(d.montant),0);
+  b.innerHTML=`
+  ${CP.settings.interetGeneral?'':`<div class="note" style="margin-bottom:12px">Les reçus fiscaux sont désactivés dans les réglages (association non reconnue d'intérêt général). Les dons sont enregistrés sans reçu fiscal.</div>`}
+  <div class="tiles" style="margin-bottom:16px">
+    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(list.reduce((s,d)=>s+num(d.montant),0))}</div><div class="l">Dons reçus en ${esc(donYear)}</div></div>
+    <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k">${recus.length}</div><div class="l">Reçus fiscaux émis en ${esc(donYear)}</div></div>
+    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k" style="font-size:24px">${eur(totNum+totNat)}</div><div class="l">Montant total des reçus émis</div></div>
+  </div>
+  <div class="card">
+    <div class="toolbar">
+      <select class="flt" onchange="CPT.setDonYear(this.value)">${sel([...years].sort().reverse().map(y=>({v:y,l:'Année '+y})),donYear)}</select>
+      <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn ok sm" onclick="CPT.editDon()">+ Nouveau don</button>
+        <button class="btn o sm" onclick="CPT.printRecap()">📄 Récapitulatif annuel</button>
+      </div>
+    </div>
+    ${list.length?`<div class="tablewrap"><table><thead><tr><th>N° reçu</th><th>Date</th><th>Donateur</th><th class="cp-hide-m">Nature / mode</th><th style="text-align:right">Montant</th><th></th></tr></thead><tbody>
+    ${list.map(d=>`<tr>
+      <td>${d.recu?`<b>${esc(d.numero)}</b>`:'<span class="cp-badge grey">sans reçu</span>'}</td>
+      <td>${frDate(d.date)}</td>
+      <td><b>${esc(d.nom)}</b> ${esc(d.prenom||'')}${d.ville?`<div class="muted" style="font-size:12px">${esc(d.ville)}</div>`:''}</td>
+      <td class="cp-hide-m" style="font-size:12.5px">${d.nature==='nature'?'En nature':'Numéraire · '+esc(d.mode||'')}</td>
+      <td class="cp-amt cp-in">${eur(d.montant)}</td>
+      <td class="cp-act">${d.recu?`<button class="btn sm" onclick="CPT.printDon('${d.id}')">🧾 Reçu fiscal</button>`:''}<button class="iconbtn" onclick="CPT.editDon('${d.id}')" title="Modifier">✏️</button><button class="iconbtn" onclick="CPT.delDon('${d.id}')" title="Supprimer">🗑</button></td>
+    </tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>Aucun don enregistré en ${esc(donYear)}.</b><br>Cliquez sur « Nouveau don » : le reçu fiscal est numéroté et rempli automatiquement.</div>`}
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>ℹ️ À savoir</h3>
+    <p class="muted" style="font-size:13px;margin:0">Les reçus fiscaux concernent les <b>dons</b> (sans contrepartie). Une cotisation qui donne accès aux entraînements n'y ouvre en principe pas droit : elle reçoit un simple reçu de cotisation (onglet Cotisations). Gardez une copie de chaque reçu émis : le récapitulatif annuel vous donne le nombre et le total à déclarer aux impôts.</p>
+  </div>`;
+}
+function donorList(){const m=new Map();live('dons').forEach(d=>{const k=(d.nom+' '+(d.prenom||'')).trim();if(k)m.set(k,d);});return m;}
+function editDon(id){
+  const d=id?byId('dons',id):{date:today(),type:'particulier',nom:'',prenom:'',adresse:'',cp:'',ville:'',email:'',montant:'',nature:'numeraire',description:'',forme:'manuel',mode:'Chèque',ref:'',recu:!!CP.settings.interetGeneral};
+  const donors=donorList();
+  openModal(id?'Modifier le don '+esc(d.numero||''):'Nouveau don',`
+    <datalist id="cd_dl">${[...donors.keys()].map(k=>`<option value="${esc(k)}">`).join('')}</datalist>
+    <div class="grid2">
+      <div class="field"><label>Date du don</label><input type="date" id="cd_date" value="${esc(d.date)}"></div>
+      <div class="field"><label>Donateur</label><select id="cd_type">${sel([{v:'particulier',l:'Particulier (art. 200 CGI)'},{v:'entreprise',l:'Entreprise (art. 238 bis CGI)'}],d.type)}</select></div>
+    </div>
+    <div class="field"><label>Nom (ou raison sociale) — tapez pour retrouver un ancien donateur</label><input id="cd_nom" list="cd_dl" value="${esc(d.nom)}" onchange="CPT.fillDonor(this.value)"></div>
+    <div class="grid2">
+      <div class="field"><label>Prénom</label><input id="cd_prenom" value="${esc(d.prenom||'')}"></div>
+      <div class="field"><label>E-mail</label><input id="cd_email" type="email" value="${esc(d.email||'')}"></div>
+    </div>
+    <div class="field"><label>Adresse</label><input id="cd_adr" value="${esc(d.adresse||'')}"></div>
+    <div class="grid2">
+      <div class="field"><label>Code postal</label><input id="cd_cp" value="${esc(d.cp||'')}"></div>
+      <div class="field"><label>Commune</label><input id="cd_ville" value="${esc(d.ville||'')}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Nature du don</label><select id="cd_nat" onchange="document.getElementById('cd_natbox').style.display=this.value==='nature'?'block':'none';document.getElementById('cd_modebox').style.display=this.value==='nature'?'none':'grid'">${sel([{v:'numeraire',l:'Numéraire (argent)'},{v:'nature',l:'En nature (matériel, service…)'}],d.nature)}</select></div>
+      <div class="field"><label>${d.nature==='nature'?'Valeur estimée (€)':'Montant (€)'}</label><input id="cd_mt" inputmode="decimal" value="${esc(d.montant===''?'':String(d.montant).replace('.',','))}"></div>
+    </div>
+    <div class="field" id="cd_natbox" style="display:${d.nature==='nature'?'block':'none'}"><label>Description du don en nature</label><input id="cd_desc" value="${esc(d.description||'')}" placeholder="ex. 10 paires de gants (valeur facture)"></div>
+    <div class="grid2" id="cd_modebox" style="display:${d.nature==='nature'?'none':'grid'}">
+      <div class="field"><label>Mode de versement</label><select id="cd_mode">${sel(['Chèque','Virement','Prélèvement','Carte bancaire','Espèces'],d.mode)}</select></div>
+      <div class="field"><label>N° chèque / référence</label><input id="cd_ref" value="${esc(d.ref||'')}"></div>
+    </div>
+    <div class="field"><label>Forme du don</label><select id="cd_forme">${sel([{v:'manuel',l:'Déclaration de don manuel (cas habituel)'},{v:'ssp',l:'Acte sous seing privé'},{v:'authentique',l:'Acte authentique'},{v:'autre',l:'Autre'}],d.forme)}</select></div>
+    <label class="cp-check"><input type="checkbox" id="cd_recu" ${d.recu?'checked':''} ${CP.settings.interetGeneral?'':'disabled'}> Émettre un reçu fiscal (numéroté automatiquement)</label>`,
+  ()=>{
+    const mt=num(v('cd_mt'));if(!(mt>0)){toast('Indiquez un montant.');return false;}
+    if(!v('cd_nom').trim()){toast('Indiquez le nom du donateur.');return false;}
+    const o={date:v('cd_date')||today(),type:v('cd_type'),nom:v('cd_nom').trim(),prenom:v('cd_prenom').trim(),email:v('cd_email').trim(),adresse:v('cd_adr').trim(),cp:v('cd_cp').trim(),ville:v('cd_ville').trim(),montant:mt,nature:v('cd_nat'),description:v('cd_desc').trim(),mode:v('cd_mode'),ref:v('cd_ref').trim(),forme:v('cd_forme'),recu:!!(v('cd_recu')&&CP.settings.interetGeneral)};
+    let don=d;
+    if(id){Object.assign(don,o);touch(don);}else{don=touch(Object.assign({id:uid()},o));CP.dons.push(don);}
+    if(don.recu&&!don.numero)don.numero=nextNum('RF','dons','numero',yearOf(don.date));
+    const libelle='Don — '+(don.nom+' '+(don.prenom||'')).trim();
+    if(don.nature!=='nature'){
+      let e=don.ecritureId&&byId('ecritures',don.ecritureId);
+      const eo={date:don.date,type:'recette',cat:'Dons',libelle,tiers:(don.nom+' '+(don.prenom||'')).trim(),mode:don.mode,ref:don.ref,montant:don.montant,link:{k:'don',id:don.id}};
+      if(e&&!e.del){Object.assign(e,eo);touch(e);}else{e=addEcriture(eo);don.ecritureId=e.id;}
+    }else if(don.ecritureId){delRec('ecritures',don.ecritureId);don.ecritureId=null;}
+    saveCP();toast(don.recu?'Don enregistré — reçu '+don.numero+'.':'Don enregistré.');
+    setTimeout(()=>{rerender();if(don.recu)printDon(don.id);},0);
+  });
+}
+function fillDonor(name){const d=donorList().get((name||'').trim());if(!d)return;[['cd_prenom','prenom'],['cd_email','email'],['cd_adr','adresse'],['cd_cp','cp'],['cd_ville','ville']].forEach(([i,k])=>{const el=document.getElementById(i);if(el&&!el.value)el.value=d[k]||'';});const n=document.getElementById('cd_nom');if(n)n.value=d.nom;const t=document.getElementById('cd_type');if(t)t.value=d.type||'particulier';}
+function delDon(id){
+  const d=byId('dons',id);if(!d)return;
+  confirmBox('Supprimer ce don ?',d.recu?'Le reçu '+esc(d.numero)+' sera considéré comme annulé et son numéro ne sera pas réutilisé. Si le reçu a déjà été remis au donateur, gardez-en une trace.':'',()=>{delRec('dons',id);if(d.ecritureId)delRec('ecritures',d.ecritureId);saveCP();rerender();toast('Don supprimé.');});
+}
+
+/* ===================== DEVIS & FACTURES ===================== */
+function docTotal(d){return (d.lignes||[]).reduce((s,l)=>s+num(l.qte)*num(l.pu),0);}
+const DEV_ST={brouillon:['grey','Brouillon'],envoye:['blue','Envoyé'],accepte:['ok','Accepté'],refuse:['no','Refusé'],facture:['ok','Facturé']};
+const FAC_ST={apayer:['wait','À payer'],payee:['ok','Payée'],annulee:['grey','Annulée']};
+function pDevis(b){
+  const dv=live('devis').sort((a,b)=>b.numero.localeCompare(a.numero));
+  const fc=live('factures').sort((a,b)=>b.numero.localeCompare(a.numero));
+  const dues=fc.filter(f=>f.statut==='apayer');
+  b.innerHTML=`
+  <div class="card">
+    <div class="toolbar"><h3 style="margin:0">🧾 Devis</h3><div class="right"><button class="btn ok sm" onclick="CPT.editDoc('devis')">+ Nouveau devis</button></div></div>
+    ${dv.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th class="cp-hide-m">Objet</th><th style="text-align:right">Total</th><th>Statut</th><th></th></tr></thead><tbody>
+    ${dv.map(d=>`<tr>
+      <td><b>${esc(d.numero)}</b></td><td>${frDate(d.date)}</td><td>${esc(d.client.nom)}</td><td class="cp-hide-m">${esc(d.objet||'')}</td>
+      <td class="cp-amt">${eur(docTotal(d))}</td>
+      <td>${d.statut==='facture'?`<span class="cp-badge ok">Facturé</span>`:`<select style="width:auto;padding:4px 6px;font-size:12.5px" onchange="CPT.setDevSt('${d.id}',this.value)">${sel(['brouillon','envoye','accepte','refuse'].map(k=>({v:k,l:DEV_ST[k][1]})),d.statut)}</select>`}</td>
+      <td class="cp-act"><button class="btn sm" onclick="CPT.printDoc('devis','${d.id}')">🖨</button>
+        ${d.statut!=='facture'?`<button class="btn ok sm" onclick="CPT.toFacture('${d.id}')">→ Facture</button><button class="iconbtn" onclick="CPT.editDoc('devis','${d.id}')">✏️</button><button class="iconbtn" onclick="CPT.dupDoc('${d.id}')" title="Dupliquer">⧉</button><button class="iconbtn" onclick="CPT.delDevis('${d.id}')">🗑</button>`:`<button class="iconbtn" onclick="CPT.dupDoc('${d.id}')" title="Dupliquer">⧉</button>`}</td>
+    </tr>`).join('')}</tbody></table></div>`:`<div class="empty">Aucun devis. Un devis accepté se transforme en facture en un clic.</div>`}
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="toolbar"><h3 style="margin:0">💶 Factures</h3>${dues.length?`<span class="cp-badge wait">${dues.length} à payer · ${eur(dues.reduce((s,f)=>s+docTotal(f),0))}</span>`:''}<div class="right"><button class="btn ok sm" onclick="CPT.editDoc('facture')">+ Nouvelle facture</button></div></div>
+    ${fc.length?`<div class="tablewrap"><table><thead><tr><th>N°</th><th>Date</th><th>Client</th><th style="text-align:right">Total</th><th>Statut</th><th class="cp-hide-m">Échéance</th><th></th></tr></thead><tbody>
+    ${fc.map(f=>{const late=f.statut==='apayer'&&f.echeance&&f.echeance<today();return `<tr>
+      <td><b>${esc(f.numero)}</b>${f.devisNo?`<div class="muted" style="font-size:11.5px">devis ${esc(f.devisNo)}</div>`:''}</td><td>${frDate(f.date)}</td><td>${esc(f.client.nom)}</td>
+      <td class="cp-amt">${eur(docTotal(f))}</td>
+      <td><span class="cp-badge ${late?'no':FAC_ST[f.statut][0]}">${late?'En retard':FAC_ST[f.statut][1]}</span>${f.statut==='payee'&&f.payeLe?`<div class="muted" style="font-size:11.5px">le ${frDate(f.payeLe)}</div>`:''}</td>
+      <td class="cp-hide-m">${frDate(f.echeance)}</td>
+      <td class="cp-act"><button class="btn sm" onclick="CPT.printDoc('facture','${f.id}')">🖨</button>
+        ${f.statut==='apayer'?`<button class="btn ok sm" onclick="CPT.payFacture('${f.id}')">💶 Encaisser</button><button class="iconbtn" onclick="CPT.editDoc('facture','${f.id}')">✏️</button><button class="iconbtn" title="Annuler la facture" onclick="CPT.cancelFacture('${f.id}')">⊘</button>`:''}
+        ${f.statut==='payee'?`<button class="iconbtn" title="Annuler l'encaissement" onclick="CPT.unpayFacture('${f.id}')">↩️</button>`:''}</td>
+    </tr>`;}).join('')}</tbody></table></div>`:`<div class="empty">Aucune facture.</div>`}
+    <p class="muted" style="font-size:12px;margin-bottom:0">Une facture émise n'est jamais supprimée : on l'annule, et son numéro reste réservé (obligation de numérotation continue).</p>
+  </div>`;
+}
+function clientList(){const m=new Map();live('devis').concat(live('factures')).forEach(d=>{if(d.client&&d.client.nom)m.set(d.client.nom,d.client);});return m;}
+let editLines=[];
+function linesHtml(){
+  return `<table class="cp-lines"><thead><tr><th>Désignation</th><th style="width:70px">Qté</th><th style="width:100px">Prix unit. €</th><th style="width:90px;text-align:right">Total</th><th style="width:30px"></th></tr></thead><tbody>
+  ${editLines.map((l,i)=>`<tr><td><input value="${esc(l.desc)}" oninput="CPT.setLine(${i},'desc',this.value)" placeholder="ex. Stage Muay-Thaï 2 h"></td>
+  <td><input inputmode="decimal" value="${esc(String(l.qte))}" oninput="CPT.setLine(${i},'qte',this.value)"></td>
+  <td><input inputmode="decimal" value="${esc(String(l.pu).replace('.',','))}" oninput="CPT.setLine(${i},'pu',this.value)"></td>
+  <td class="cp-amt" id="cl_t${i}">${eur(num(l.qte)*num(l.pu))}</td>
+  <td><button class="iconbtn" onclick="CPT.rmLine(${i})" ${editLines.length<2?'disabled':''}>✕</button></td></tr>`).join('')}
+  </tbody></table><button class="btn o sm" style="margin-top:6px" onclick="CPT.addLine()">+ Ajouter une ligne</button>
+  <div class="cp-total" id="cl_tot">Total : ${eur(editLines.reduce((s,l)=>s+num(l.qte)*num(l.pu),0))}</div>
+  <div class="muted" style="text-align:right;font-size:12px">${esc(CP.settings.tvaMention||'')}</div>`;
+}
+function setLine(i,k,val){editLines[i][k]=val;const t=document.getElementById('cl_t'+i);if(t)t.textContent=eur(num(editLines[i].qte)*num(editLines[i].pu));const tt=document.getElementById('cl_tot');if(tt)tt.textContent='Total : '+eur(editLines.reduce((s,l)=>s+num(l.qte)*num(l.pu),0));}
+function addLine(){editLines.push({desc:'',qte:1,pu:''});document.getElementById('cl_box').innerHTML=linesHtml();}
+function rmLine(i){if(editLines.length<2)return;editLines.splice(i,1);document.getElementById('cl_box').innerHTML=linesHtml();}
+function editDoc(kind,id){
+  const coll=kind==='devis'?'devis':'factures';
+  const d=id?byId(coll,id):{date:today(),client:{nom:'',adresse:'',email:'',siret:''},objet:'',lignes:[{desc:'',qte:1,pu:''}],notes:'',validite:addDays(today(),30),echeance:addDays(today(),30)};
+  editLines=JSON.parse(JSON.stringify(d.lignes&&d.lignes.length?d.lignes:[{desc:'',qte:1,pu:''}]));
+  const clients=clientList();
+  openModal((id?'Modifier ':'Nouveau ')+(kind==='devis'?'devis':'facture')+(d.numero?' '+esc(d.numero):''),`
+    <datalist id="cl_dl">${[...clients.keys()].map(k=>`<option value="${esc(k)}">`).join('')}</datalist>
+    <div class="grid2">
+      <div class="field"><label>Client (nom ou organisme)</label><input id="cx_nom" list="cl_dl" value="${esc(d.client.nom)}" onchange="CPT.fillClient(this.value)"></div>
+      <div class="field"><label>E-mail du client</label><input id="cx_mail" value="${esc(d.client.email||'')}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Adresse du client</label><textarea id="cx_adr" rows="2">${esc(d.client.adresse||'')}</textarea></div>
+      <div class="field"><label>SIRET du client (si professionnel)</label><input id="cx_siret" value="${esc(d.client.siret||'')}"></div>
+    </div>
+    <div class="grid3">
+      <div class="field"><label>Date</label><input type="date" id="cx_date" value="${esc(d.date)}"></div>
+      <div class="field"><label>${kind==='devis'?'Valable jusqu\'au':'Échéance de paiement'}</label><input type="date" id="cx_lim" value="${esc(kind==='devis'?d.validite:d.echeance)}"></div>
+      <div class="field"><label>Objet</label><input id="cx_obj" value="${esc(d.objet||'')}" placeholder="ex. Initiation Muay-Thaï"></div>
+    </div>
+    <div id="cl_box">${linesHtml()}</div>
+    <div class="field" style="margin-top:10px"><label>Notes / conditions (facultatif)</label><textarea id="cx_notes" rows="2">${esc(d.notes||'')}</textarea></div>`,
+  ()=>{
+    const nom=v('cx_nom').trim();if(!nom){toast('Indiquez le client.');return false;}
+    const lignes=editLines.filter(l=>(l.desc||'').trim()&&num(l.qte)>0).map(l=>({desc:l.desc.trim(),qte:num(l.qte),pu:num(l.pu)}));
+    if(!lignes.length){toast('Ajoutez au moins une ligne.');return false;}
+    const o={client:{nom,adresse:v('cx_adr').trim(),email:v('cx_mail').trim(),siret:v('cx_siret').trim()},date:v('cx_date')||today(),objet:v('cx_obj').trim(),lignes,notes:v('cx_notes').trim()};
+    if(kind==='devis')o.validite=v('cx_lim');else o.echeance=v('cx_lim');
+    let rec=d;
+    if(id){Object.assign(rec,o);touch(rec);}
+    else{rec=touch(Object.assign({id:uid()},o));
+      if(kind==='devis'){rec.statut='brouillon';rec.numero=nextNum('D','devis','numero',yearOf(o.date));}
+      else{rec.statut='apayer';rec.numero=nextNum('F','factures','numero',yearOf(o.date));}
+      CP[coll].push(rec);}
+    saveCP();toast((kind==='devis'?'Devis ':'Facture ')+rec.numero+' enregistré(e).');
+    setTimeout(()=>{rerender();printDoc(kind,rec.id);},0);
+  });
+  const md=document.querySelector('#modalRoot .modal');if(md)md.classList.add('cp-wide');
+}
+function fillClient(name){const c=clientList().get((name||'').trim());if(!c)return;const s=(i,x)=>{const el=document.getElementById(i);if(el&&!el.value)el.value=x||'';};s('cx_mail',c.email);s('cx_adr',c.adresse);s('cx_siret',c.siret);}
+function setDevSt(id,st){const d=byId('devis',id);if(d){d.statut=st;touch(d);saveCP();toast('Statut mis à jour.');}}
+function dupDoc(id){const d=byId('devis',id);if(!d)return;const n=touch(Object.assign(JSON.parse(JSON.stringify(d)),{id:uid(),date:today(),validite:addDays(today(),30),statut:'brouillon',factureId:null}));n.numero=nextNum('D','devis','numero',yearOf(n.date));CP.devis.push(n);saveCP();rerender();toast('Devis dupliqué : '+n.numero);}
+function delDevis(id){const d=byId('devis',id);confirmBox('Supprimer le devis '+esc(d.numero)+' ?','',()=>{delRec('devis',id);saveCP();rerender();});}
+function toFacture(id){
+  const d=byId('devis',id);if(!d)return;
+  confirmBox('Transformer le devis '+esc(d.numero)+' en facture ?','Une facture est créée avec les mêmes lignes, datée d\'aujourd\'hui. Le devis passe « Facturé ».',()=>{
+    const f=touch({id:uid(),date:today(),echeance:addDays(today(),30),client:JSON.parse(JSON.stringify(d.client)),objet:d.objet,lignes:JSON.parse(JSON.stringify(d.lignes)),notes:d.notes,devisId:d.id,devisNo:d.numero,statut:'apayer'});
+    f.numero=nextNum('F','factures','numero',yearOf(f.date));CP.factures.push(f);
+    d.statut='facture';d.factureId=f.id;touch(d);saveCP();toast('Facture '+f.numero+' créée.');
+    setTimeout(()=>{rerender();printDoc('facture',f.id);},0);
+  });
+}
+function payFacture(id){
+  const f=byId('factures',id);if(!f)return;
+  openModal('Encaisser la facture '+esc(f.numero),`
+    <div class="grid2"><div class="field"><label>Date du paiement</label><input type="date" id="cf_date" value="${today()}"></div>
+    <div class="field"><label>Montant</label><input disabled value="${eur(docTotal(f))}"></div></div>
+    <div class="grid2"><div class="field"><label>Mode</label><select id="cf_mode">${sel(MODES,'Virement')}</select></div>
+    <div class="field"><label>N° chèque / référence</label><input id="cf_ref"></div></div>`,
+  ()=>{
+    const dt=v('cf_date')||today();
+    const e=addEcriture({date:dt,type:'recette',cat:'Prestations / ventes (factures)',libelle:'Facture '+f.numero+' — '+f.client.nom,tiers:f.client.nom,mode:v('cf_mode'),ref:v('cf_ref').trim(),montant:docTotal(f),link:{k:'fac',id:f.id}});
+    f.statut='payee';f.payeLe=dt;f.payeMode=v('cf_mode');f.ecritureId=e.id;touch(f);saveCP();toast('Facture encaissée.');setTimeout(rerender,0);
+  });
+}
+function unpayFacture(id){const f=byId('factures',id);confirmBox("Annuler l'encaissement de "+esc(f.numero)+' ?','La recette est retirée du journal, la facture repasse « À payer ».',()=>{if(f.ecritureId)delRec('ecritures',f.ecritureId);f.statut='apayer';f.payeLe='';f.ecritureId=null;touch(f);saveCP();rerender();});}
+function cancelFacture(id){const f=byId('factures',id);confirmBox('Annuler la facture '+esc(f.numero)+' ?','Elle reste dans la liste avec la mention « Annulée » et son numéro n\'est pas réutilisé.',()=>{f.statut='annulee';touch(f);if(f.devisId){const d=byId('devis',f.devisId);if(d){d.statut='accepte';touch(d);}}saveCP();rerender();});}
+
+/* ===================== BILAN ===================== */
+function pBilan(b){
+  const r=range();const E=live('ecritures').filter(e=>inRange(e.date,r));
+  const grp=t=>{const m={};E.filter(e=>e.type===t).forEach(e=>{m[e.cat||'Autres']=(m[e.cat||'Autres']||0)+num(e.montant);});return Object.entries(m).sort((a,b)=>b[1]-a[1]);};
+  const R=grp('recette'),D=grp('depense');const tr=R.reduce((s,x)=>s+x[1],0),td=D.reduce((s,x)=>s+x[1],0);
+  const months={};E.forEach(e=>{const k=e.date.slice(0,7);months[k]=months[k]||[0,0];months[k][e.type==='recette'?0:1]+=num(e.montant);});
+  const mk=Object.keys(months).sort();const mx=Math.max(1,...mk.map(k=>Math.max(...months[k])));
+  const bars=(arr,tot,col)=>arr.length?arr.map(([k,x])=>`<div class="bar"><div class="lab">${esc(k)}</div><div class="track"><div class="fill" style="width:${tot?Math.round(x/tot*100):0}%;background:${col}"></div></div><div class="val" style="width:90px">${eur(x)}</div></div>`).join(''):'<p class="muted">Aucune.</p>';
+  b.innerHTML=`
+  <div class="toolbar"><select class="flt" onchange="CPT.setPeriod(this.value)">${sel(periods(),period)}</select>
+  <div class="right"><button class="btn sm" onclick="CPT.printBilan()">🖨 Imprimer le compte de résultat (AG)</button></div></div>
+  <div class="tiles" style="margin-bottom:16px">
+    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(tr)}</div><div class="l">Total recettes</div></div>
+    <div class="tile"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(td)}</div><div class="l">Total dépenses</div></div>
+    <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px;color:${tr-td<0?'var(--no)':'var(--deep)'}">${eur(tr-td)}</div><div class="l">${tr-td>=0?'Excédent':'Déficit'} — ${esc(periodLabel())}</div></div>
+  </div>
+  <div class="row">
+    <div class="card" style="flex:1;min-width:280px"><h3>Recettes par catégorie</h3>${bars(R,tr,'var(--ok)')}</div>
+    <div class="card" style="flex:1;min-width:280px"><h3>Dépenses par catégorie</h3>${bars(D,td,'var(--no)')}</div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Mois par mois</h3>
+    ${mk.length?`<div class="tablewrap"><table><thead><tr><th>Mois</th><th style="text-align:right">Recettes</th><th style="text-align:right">Dépenses</th><th style="text-align:right">Solde</th><th class="cp-hide-m" style="width:40%"></th></tr></thead><tbody>
+    ${mk.map(k=>{const[a,c]=months[k];return `<tr><td>${new Date(k+'-01').toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</td><td class="cp-amt cp-in">${eur(a)}</td><td class="cp-amt cp-out">${eur(c)}</td><td class="cp-amt"><b>${eur(a-c)}</b></td>
+    <td class="cp-hide-m"><div style="display:flex;flex-direction:column;gap:2px"><div style="height:7px;border-radius:4px;background:var(--ok);width:${Math.round(a/mx*100)}%"></div><div style="height:7px;border-radius:4px;background:var(--no);width:${Math.round(c/mx*100)}%"></div></div></td></tr>`;}).join('')}
+    </tbody></table></div>`:'<p class="muted">Aucune écriture sur la période.</p>'}
+  </div>`;
+}
+
+/* ===================== RÉGLAGES & SAUVEGARDE ===================== */
+function pReglages(b){
+  const s=CP.settings;const size=new Blob([JSON.stringify(CP)]).size;
+  const f=(id,lab,val,ph)=>`<div class="field"><label>${lab}</label><input id="${id}" value="${esc(val||'')}" placeholder="${esc(ph||'')}"></div>`;
+  b.innerHTML=`
+  <div class="card"><h3>🏛 Identité de l'association (en-tête des documents)</h3>
+    <div class="grid2">${f('cs_nom','Nom',s.nom)}${f('cs_objet','Objet de l\'association',s.objet)}</div>
+    <div class="grid3">${f('cs_adr','Adresse',s.adresse)}${f('cs_cp','Code postal',s.cp)}${f('cs_ville','Commune',s.ville)}</div>
+    <div class="grid2">${f('cs_siret','SIRET',s.siret)}${f('cs_rna','N° RNA',s.rna)}</div>
+    <div class="grid2">${f('cs_mail','E-mail',s.email)}${f('cs_tel','Téléphone',s.tel)}</div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>🎁 Reçus fiscaux</h3>
+    <label class="cp-check"><input type="checkbox" id="cs_ig" ${s.interetGeneral?'checked':''}> L'association peut délivrer des reçus fiscaux (intérêt général)</label>
+    <div class="field"><label>Qualité de l'organisme (case cochée sur le reçu)</label><select id="cs_org">${sel(ORG_TYPES.map(o=>({v:o.id,l:o.lab})),s.orgType)}</select></div>
+    <div class="grid2">${f('cs_sn','Signataire des reçus (nom)',s.signNom,'ex. Isabelle LEBIHAN')}${f('cs_sq','Qualité du signataire',s.signQualite)}</div>
+    <div class="field"><label>Signature scannée (facultatif — sinon, signez à la main après impression)</label>
+      <input type="file" accept="image/*" onchange="CPT.loadSig(this)">${s.signImg?`<img class="cp-sig" src="${s.signImg}"><button class="btn warn sm" style="margin-top:6px" onclick="CPT.clearSig()">Retirer la signature</button>`:''}</div>
+    ${f('cs_tres','Trésorier(ère) — signe les reçus de cotisation',s.tresorier,'ex. Wilfrid SEBAS')}
+  </div>
+  <div class="card" style="margin-top:16px"><h3>🧾 Factures & comptes</h3>
+    ${f('cs_tva','Mention TVA',s.tvaMention)}
+    <div class="field"><label>Conditions de paiement (bas de facture)</label><textarea id="cs_pen" rows="3">${esc(s.penalites||'')}</textarea></div>
+    <div class="grid2">${f('cs_iban','IBAN (affiché sur les factures)',s.iban)}${f('cs_bic','BIC',s.bic)}</div>
+    <div class="grid3">
+      <div class="field"><label>Début de saison (mois)</label><select id="cs_deb">${sel([1,2,3,4,5,6,7,8,9,10,11,12].map(n=>({v:n,l:new Date(2026,n-1,1).toLocaleDateString('fr-FR',{month:'long'})})),s.debutSaison)}</select></div>
+      ${f('cs_si','Solde de départ (banque + caisse) €',s.soldeInitial)}
+      <div class="field"><label>Date du solde de départ</label><input type="date" id="cs_sd" value="${esc(s.soldeDate||'')}"></div>
+    </div>
+    <button class="btn" onclick="CPT.saveSettings()">Enregistrer les réglages</button>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>💾 Sauvegarde de la comptabilité</h3>
+    <p class="muted" style="font-size:13px">La comptabilité est ${canCloud()?'<b>synchronisée</b> avec votre base Firebase (document « '+DOCNAME+' »), et':''} gardée dans cet appareil. Exportez une copie de temps en temps (clé USB, Google Drive…). L'import <b>ajoute</b> les éléments manquants sans rien effacer.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" onclick="CPT.exportJSON()">⬇ Exporter la sauvegarde compta</button>
+      <label class="btn o" style="cursor:pointer">⬆ Importer une sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="CPT.importJSON(this)"></label>
+      <button class="btn o" onclick="CPT.csvJournal()">⬇ Journal pour Excel</button>
+    </div>
+    <p class="muted" style="font-size:12px;margin-bottom:0">Taille actuelle : ${(size/1024).toFixed(0)} Ko sur 1 000 Ko possibles dans Firebase${size>700*1024?' — <b style="color:var(--no)">pensez à archiver les anciennes années</b>':''}.</p>
+  </div>`;
+}
+function saveSettings(){
+  const s=CP.settings;
+  Object.assign(s,{nom:v('cs_nom').trim(),objet:v('cs_objet').trim(),adresse:v('cs_adr').trim(),cp:v('cs_cp').trim(),ville:v('cs_ville').trim(),siret:v('cs_siret').replace(/\s/g,''),rna:v('cs_rna').trim(),email:v('cs_mail').trim(),tel:v('cs_tel').trim(),
+    interetGeneral:!!v('cs_ig'),orgType:v('cs_org'),signNom:v('cs_sn').trim(),signQualite:v('cs_sq').trim(),tresorier:v('cs_tres').trim(),
+    tvaMention:v('cs_tva').trim(),penalites:v('cs_pen').trim(),iban:v('cs_iban').trim(),bic:v('cs_bic').trim(),debutSaison:parseInt(v('cs_deb'),10)||9,soldeInitial:v('cs_si').trim()||'0',soldeDate:v('cs_sd')});
+  s.u=now();saveCP();toast('Réglages enregistrés.');rerender();
+}
+function loadSig(inp){
+  const fl=inp.files[0];if(!fl)return;const rd=new FileReader();
+  rd.onload=()=>{const img=new Image();img.onload=()=>{const w=Math.min(400,img.width),h=Math.round(img.height*w/img.width);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+    CP.settings.signImg=c.toDataURL('image/jpeg',0.8);CP.settings.u=now();saveCP();toast('Signature ajoutée.');rerender();};img.src=rd.result;};
+  rd.readAsDataURL(fl);
+}
+function clearSig(){CP.settings.signImg='';CP.settings.u=now();saveCP();rerender();}
+function exportJSON(){download('ADN_compta_'+(TEST?'TEST_':'')+today()+'.json',JSON.stringify(CP,null,1),'application/json');toast('Sauvegarde compta exportée.');}
+function importJSON(inp){
+  const fl=inp.files[0];if(!fl)return;const rd=new FileReader();
+  rd.onload=()=>{try{const p=JSON.parse(rd.result);if(!p||!Array.isArray(p.ecritures))throw 0;CP=merge(CP,norm(p));saveCP();rerender();toast('Sauvegarde importée (fusionnée).');}catch(e){toast("Ce fichier n'est pas une sauvegarde compta.");}};
+  rd.readAsText(fl);inp.value='';
+}
+
+/* ===================== DOCUMENTS IMPRIMABLES ===================== */
+function logo(){const i=document.querySelector('header img');return i?i.src:'';}
+function head(){const s=CP.settings;return `<div class="hd">${logo()?`<img src="${logo()}">`:''}<div class="org"><b>${esc(s.nom)}</b><br>${esc(s.adresse)}, ${esc(s.cp)} ${esc(s.ville)}<br>SIRET ${esc(fmtSiret(s.siret))} · RNA ${esc(s.rna)}${s.email?'<br>'+esc(s.email):''}${s.tel?' · '+esc(s.tel):''}</div></div>`;}
+function fmtSiret(x){x=(x||'').replace(/\s/g,'');return x.length===14?x.replace(/^(\d{3})(\d{3})(\d{3})(\d{5})$/,'$1 $2 $3 $4'):x;}
+function ck(on,lab){return `<span class="ck">${on?'☒':'☐'} ${lab}</span>`;}
+function showPrint(title,html,cls){
+  let p=document.getElementById('cpPrint');
+  if(!p){p=document.createElement('div');p.id='cpPrint';document.body.appendChild(p);}
+  p.innerHTML=`<div class="cp-pbar"><button class="btn ok sm" onclick="CPT.doPrint()">🖨 Imprimer / Enregistrer en PDF</button><button class="btn warn sm" onclick="CPT.closePrint()">✕ Fermer</button><span>Pour un PDF : choisissez « Enregistrer au format PDF » comme imprimante.</span></div><div class="cp-sheet cp-doc ${cls||''}">${html}</div>`;
+  p.classList.add('show');p.scrollTop=0;p.dataset.title=title;
+}
+function doPrint(){const p=document.getElementById('cpPrint');const old=document.title;document.title=(p&&p.dataset.title)||old;document.body.classList.add('cp-printing');setTimeout(()=>{window.print();setTimeout(()=>{document.body.classList.remove('cp-printing');document.title=old;},500);},50);}
+function closePrint(){const p=document.getElementById('cpPrint');if(p)p.classList.remove('show');}
+function sigBlock(nom,qualite,lieuDate){const s=CP.settings;return `<div class="sigzone"><div>${lieuDate?`<div>${lieuDate}</div>`:''}<div style="margin-top:2mm">${esc(qualite||'')}${nom?' — '+esc(nom):''}</div>${s.signImg&&nom===s.signNom?`<img src="${s.signImg}">`:'<div style="height:16mm"></div>'}<div class="small">Signature</div></div></div>`;}
+
+function printCot(cid){
+  const c=byId('cotisations',cid);if(!c)return;const s=CP.settings;const mb=DB.members.find(x=>x.id===c.memberId);
+  showPrint('Reçu cotisation '+c.recuNo,`${head()}
+    <h1>Reçu de cotisation</h1><div class="big">N° ${esc(c.recuNo)}</div>
+    <div class="box" style="margin-top:6mm"><p>L'association <b>${esc(s.nom)}</b> reconnaît avoir reçu de :</p>
+      <p class="big">${esc(c.nom)}</p>${mb&&mb.num?`<p class="small">N° adhérent : ${esc(mb.num)}</p>`:''}
+      <p>la somme de <b>${eur(c.montant)}</b><br><span class="small">(${esc(euroLettres(c.montant))})</span></p>
+      <p>au titre de la <b>cotisation pour la saison ${esc(c.season)}</b>.</p>
+      <p>Paiement reçu le <b>${frDate(c.date)}</b> par <b>${esc(c.mode)}</b>${c.cheque?' n° '+esc(c.cheque):''}${c.banque?' ('+esc(c.banque)+')':''}.</p></div>
+    <p class="small">Ce reçu atteste du paiement de la cotisation. Il n'ouvre pas droit à réduction d'impôt.</p>
+    ${sigBlock(s.tresorier,'Le/La trésorier(ère)','Fait à '+esc(s.ville)+', le '+frDate(c.date))}`);
+}
+function printDon(id){
+  const d=byId('dons',id);if(!d)return;const s=CP.settings;
+  const art=d.type==='entreprise'?'238':'200';
+  showPrint('Reçu fiscal '+d.numero,`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4mm">
+      <div><h1 style="font-size:14pt">Reçu au titre des dons à certains organismes d'intérêt général</h1><div class="small">Articles 200, 238 bis et 978 du code général des impôts — conforme au modèle Cerfa n° 11580*05</div></div>
+      <div class="box" style="margin:0;white-space:nowrap"><b>Numéro d'ordre du reçu</b><br><span class="big">${esc(d.numero)}</span></div>
+    </div>
+    <div class="box"><h3>Bénéficiaire des versements</h3>
+      <div class="two"><div>${logo()?`<img src="${logo()}" style="width:16mm;height:16mm;border-radius:50%;float:right;object-fit:cover">`:''}
+        <b>Nom ou dénomination :</b> ${esc(s.nom)}<br>
+        <b>Adresse :</b> ${esc(s.adresse)}, ${esc(s.cp)} ${esc(s.ville)}<br>
+        <b>SIRET :</b> ${esc(fmtSiret(s.siret))} · <b>RNA :</b> ${esc(s.rna)}<br>
+        <b>Objet :</b> ${esc(s.objet)}</div></div>
+      <div style="margin-top:2mm">Cochez la case concernée :<br>${ORG_TYPES.map(o=>ck(s.orgType===o.id,esc(o.lab))).join('<br>')}</div>
+    </div>
+    <div class="box"><h3>Donateur</h3>
+      <b>${d.type==='entreprise'?'Dénomination':'Nom, prénom'} :</b> ${esc(d.nom)} ${esc(d.prenom||'')}<br>
+      <b>Adresse :</b> ${esc(d.adresse||'')}<br><b>Code postal :</b> ${esc(d.cp||'')} &nbsp; <b>Commune :</b> ${esc(d.ville||'')}
+    </div>
+    <div class="box">
+      <p style="margin-top:0">Le bénéficiaire reconnaît avoir reçu au titre des dons et versements ouvrant droit à réduction d'impôt, la somme de :</p>
+      <p class="big" style="text-align:center">*** ${eurPlain(d.montant)} *** euros</p>
+      <p><b>Somme en toutes lettres :</b> ${esc(euroLettres(d.montant))}</p>
+      <p><b>Date du versement ou du don :</b> ${frDate(d.date)}</p>
+      <p>Le bénéficiaire certifie sur l'honneur que les dons et versements qu'il reçoit ouvrent droit à la réduction d'impôt prévue à l'article :<br>${ck(art==='200','200 du CGI')} ${ck(art==='238','238 bis du CGI')} ${ck(false,'978 du CGI')}</p>
+      <p><b>Forme du don :</b><br>${ck(d.forme==='authentique','Acte authentique')} ${ck(d.forme==='ssp','Acte sous seing privé')} ${ck(d.forme==='manuel','Déclaration de don manuel')} ${ck(d.forme==='autre','Autres')}</p>
+      <p><b>Nature du don :</b><br>${ck(d.nature!=='nature','Numéraire')} ${ck(false,'Titres de sociétés cotés')} ${ck(d.nature==='nature','Autres'+(d.nature==='nature'&&d.description?' : '+esc(d.description):''))}</p>
+      ${d.nature!=='nature'?`<p style="margin-bottom:0"><b>En cas de don en numéraire, mode de versement du don :</b><br>${ck(d.mode==='Espèces','Remise d\'espèces')} ${ck(d.mode==='Chèque','Chèque')} ${ck(['Virement','Prélèvement','Carte bancaire'].includes(d.mode),'Virement, prélèvement, carte bancaire')}</p>`:''}
+    </div>
+    ${sigBlock(s.signNom,s.signQualite,'Date et signature — à '+esc(s.ville)+', le '+frDate(d.date))}`,'compact');
+}
+function printDoc(kind,id){
+  const d=byId(kind==='devis'?'devis':'factures',id);if(!d)return;const s=CP.settings;const tot=docTotal(d);
+  const title=(kind==='devis'?'Devis ':'Facture ')+d.numero;
+  showPrint(title,`${head()}
+    <div class="two"><div><h1>${kind==='devis'?'DEVIS':'FACTURE'}${d.statut==='annulee'?' — ANNULÉE':''}</h1>
+      <div><b>N° ${esc(d.numero)}</b></div><div>Date : ${frDate(d.date)}</div>
+      ${kind==='devis'?`<div>Valable jusqu'au : ${frDate(d.validite)}</div>`:`<div>Échéance : ${frDate(d.echeance)}</div>${d.devisNo?`<div class="small">Réf. devis ${esc(d.devisNo)}</div>`:''}`}
+      ${d.objet?`<div style="margin-top:2mm"><b>Objet :</b> ${esc(d.objet)}</div>`:''}</div>
+      <div class="box" style="margin:0"><b>${kind==='devis'?'Client':'Facturé à'}</b><br><span class="big">${esc(d.client.nom)}</span><br>${esc(d.client.adresse||'').replace(/\n/g,'<br>')}${d.client.siret?`<br><span class="small">SIRET ${esc(fmtSiret(d.client.siret))}</span>`:''}</div></div>
+    <table style="margin-top:6mm"><thead><tr><th>Désignation</th><th class="r" style="width:18mm">Qté</th><th class="r" style="width:28mm">Prix unitaire</th><th class="r" style="width:28mm">Total</th></tr></thead><tbody>
+      ${d.lignes.map(l=>`<tr><td>${esc(l.desc)}</td><td class="r">${String(l.qte).replace('.',',')}</td><td class="r">${eur(l.pu)}</td><td class="r">${eur(num(l.qte)*num(l.pu))}</td></tr>`).join('')}
+      <tr><td colspan="3" class="r"><b>TOTAL ${s.tvaMention&&/non applicable/i.test(s.tvaMention)?'NET À PAYER':'TTC'}</b></td><td class="r"><b>${eur(tot)}</b></td></tr></tbody></table>
+    <p class="small">${esc(s.tvaMention)}</p>
+    <p class="small"><b>Montant :</b> ${esc(euroLettres(tot))}</p>
+    ${d.notes?`<p>${esc(d.notes).replace(/\n/g,'<br>')}</p>`:''}
+    ${kind==='devis'?`<div class="sigzone"><div style="width:85mm;text-align:left" class="box"><b>Bon pour accord</b><br><span class="small">Date, signature (et cachet) du client :</span><div style="height:24mm"></div></div></div>`
+      :`${d.statut==='payee'?`<p class="big" style="color:#1f7a45">Payée le ${frDate(d.payeLe)}${d.payeMode?' par '+esc(d.payeMode):''}</p>`:''}
+       ${s.iban?`<div class="box"><b>Règlement par virement</b><br>IBAN : ${esc(s.iban)}${s.bic?' · BIC : '+esc(s.bic):''}<br><span class="small">Merci d'indiquer le n° ${esc(d.numero)} en référence.</span></div>`:''}
+       <p class="small">${esc(s.penalites||'')}</p>`}`);
+}
+function printRecap(){
+  const s=CP.settings;const list=live('dons').filter(d=>d.recu&&yearOf(d.date)===donYear).sort((a,b)=>a.numero.localeCompare(b.numero));
+  const tot=list.reduce((x,d)=>x+num(d.montant),0);
+  showPrint('Récapitulatif reçus fiscaux '+donYear,`${head()}<h1>Récapitulatif des reçus fiscaux émis — ${esc(donYear)}</h1>
+    <p><b>${list.length}</b> reçu(s) émis pour un montant total de <b>${eur(tot)}</b>.</p>
+    <table><thead><tr><th>N°</th><th>Date</th><th>Donateur</th><th>Nature</th><th class="r">Montant</th></tr></thead><tbody>
+    ${list.map(d=>`<tr><td>${esc(d.numero)}</td><td>${frDate(d.date)}</td><td>${esc(d.nom)} ${esc(d.prenom||'')}</td><td>${d.nature==='nature'?'En nature':'Numéraire'}</td><td class="r">${eur(d.montant)}</td></tr>`).join('')}
+    <tr><td colspan="4" class="r"><b>Total</b></td><td class="r"><b>${eur(tot)}</b></td></tr></tbody></table>
+    <p class="small">Document interne : à conserver avec les doubles des reçus. Il donne le nombre et le montant total des reçus délivrés dans l'année.</p>`);
+}
+function printBilan(){
+  const s=CP.settings;const r=range();const E=live('ecritures').filter(e=>inRange(e.date,r));
+  const grp=t=>{const m={};E.filter(e=>e.type===t).forEach(e=>{m[e.cat||'Autres']=(m[e.cat||'Autres']||0)+num(e.montant);});return Object.entries(m).sort((a,b)=>b[1]-a[1]);};
+  const R=grp('recette'),D=grp('depense');const tr=R.reduce((x,y)=>x+y[1],0),td=D.reduce((x,y)=>x+y[1],0);
+  const tbl=(rows,t,lab)=>`<table><thead><tr><th>${lab}</th><th class="r" style="width:35mm">Montant</th></tr></thead><tbody>${rows.map(([k,x])=>`<tr><td>${esc(k)}</td><td class="r">${eur(x)}</td></tr>`).join('')}<tr><td><b>Total</b></td><td class="r"><b>${eur(t)}</b></td></tr></tbody></table>`;
+  showPrint('Compte de résultat '+periodLabel(),`${head()}<h1>Compte de résultat simplifié</h1><p>${esc(periodLabel())} — du ${frDate(r[0]==='0000-01-01'?'':r[0])} au ${frDate(r[1]==='9999-12-31'?today():r[1])}</p>
+    <div class="two"><div>${tbl(D,td,'Charges (dépenses)')}</div><div>${tbl(R,tr,'Produits (recettes)')}</div></div>
+    <p class="big" style="margin-top:6mm">Résultat : ${eur(tr-td)} (${tr-td>=0?'excédent':'déficit'})</p>
+    <p>Trésorerie à ce jour (banque + caisse) : <b>${eur(tresorerie())}</b></p>
+    ${sigBlock(s.tresorier,'Le/La trésorier(ère)','Fait à '+esc(s.ville)+', le '+frDate(today()))}`);
+}
+
+return {
+  page,go:go2,start,stop,setPeriod:p=>{period=p;render();},setJType:t=>{jType=t;render();},
+  setJSearch:q=>{jSearch=q;render();const e=document.getElementById('cpJs');if(e){e.focus();e.setSelectionRange(q.length,q.length);}},
+  setCotFilter:f=>{cotFilter=f;render();},setDonYear:y=>{donYear=y;render();},
+  editEcr,delEcr,pointe,csvJournal,encaisser,annulerCot,copyLate,printCot,
+  editDon,fillDonor,delDon,printDon,printRecap,
+  editDoc,fillClient,setLine,addLine,rmLine,setDevSt,dupDoc,delDevis,toFacture,payFacture,unpayFacture,cancelFacture,printDoc,
+  printBilan,saveSettings,loadSig,clearSig,exportJSON,importJSON,doPrint,closePrint,
+  _lettres:euroLettres,_data:()=>CP,_merge:merge
+};
+})();
+
+/* ---------- branchement dans l'application ---------- */
+TABS.splice(TABS.findIndex(t=>t.id==='data'),0,{id:"compta",lab:"💰 Compta",full:"Comptabilité"});
+var _cpRenderOrig=render;
+render=function(){if(CUR==='compta'){const m=document.getElementById('main');m.className='page';CPT.page(m);}else _cpRenderOrig();};
+renderNav();
+try{if(typeof firebase!=='undefined'&&firebase.apps.length){firebase.auth().onAuthStateChanged(function(u){if(u)CPT.start();else{CPT.stop();inboxStop();}});}}catch(e){}
+
+if(ADN_TEST){document.title="🧪 TEST — "+document.title;}
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
+</script>
+
 <div id="app-version" style="
   position:fixed;
   bottom:6px;
@@ -2116,6 +3012,6 @@ window.addEventListener('beforeunload',function(){
   z-index:9999;
   pointer-events:none;
   font-family:monospace;
-">v2.1 — Juillet 2026</div>
+">v2.3 — Novembre 2026 (Compta + sécurité)</div>
 </body>
 </html>

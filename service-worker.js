@@ -1,25 +1,23 @@
-// ADN Muay-Thaï 2.0 — Service Worker
-const CACHE_NAME = 'adn-muaythai-v1';
+// ADN Muay-Thaï 2.0 — Service Worker (v2 : pages toujours à jour quand il y a du réseau)
+const CACHE_NAME = 'adn-muaythai-v2';
 
 const FICHIERS_A_CACHER = [
   './',
   './index.html',
   './inscription-adherent-en-ligne.html',
-  './inscription-adherent-public.html',
   './inscription-enfant-en-ligne.html',
-  './inscription-enfant-public.html',
   './manifest.json',
-  './icône-192x192.png',
-  './icône-512x512.png'
+  './icon-192x192.png',
+  './icon-512x512.png'
 ];
 
-// Installation : mise en cache de tous les fichiers
+// Installation : mise en cache des fichiers un par un (un fichier manquant ne bloque plus les autres)
 self.addEventListener('install', function(event) {
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache) {
-      return cache.addAll(FICHIERS_A_CACHER).catch(function(err) {
-        console.warn('Certains fichiers non mis en cache :', err);
-      });
+      return Promise.all(FICHIERS_A_CACHER.map(function(f) {
+        return cache.add(f).catch(function() { console.warn('Non mis en cache :', f); });
+      }));
     })
   );
   self.skipWaiting();
@@ -28,48 +26,48 @@ self.addEventListener('install', function(event) {
 // Activation : suppression des anciens caches
 self.addEventListener('activate', function(event) {
   event.waitUntil(
-    caches.keys().then(function(cacheNames) {
-      return Promise.all(
-        cacheNames.filter(function(name) {
-          return name !== CACHE_NAME;
-        }).map(function(name) {
-          return caches.delete(name);
-        })
-      );
+    caches.keys().then(function(noms) {
+      return Promise.all(noms.filter(function(n) { return n !== CACHE_NAME; })
+        .map(function(n) { return caches.delete(n); }));
     })
   );
   self.clients.claim();
 });
 
-// Interception des requêtes : cache en priorité, réseau en fallback
 self.addEventListener('fetch', function(event) {
-  const url = event.request.url;
-  if (
-    url.includes('formspree.io') ||
-    url.includes('firebaseio.com') ||
-    url.includes('googleapis.com') ||
-    url.includes('firebase') ||
-    event.request.method !== 'GET'
-  ) {
+  const req = event.request;
+  const url = req.url;
+  if (url.includes('formspree.io') || url.includes('firebase') || url.includes('googleapis.com') ||
+      url.includes('gstatic.com') || req.method !== 'GET') {
     return;
   }
-
-  event.respondWith(
-    caches.match(event.request).then(function(reponseCache) {
-      if (reponseCache) {
-        return reponseCache;
-      }
-      return fetch(event.request).then(function(reponseReseau) {
-        if (!reponseReseau || reponseReseau.status !== 200 || reponseReseau.type !== 'basic') {
-          return reponseReseau;
+  const estPage = req.mode === 'navigate' || url.split('?')[0].endsWith('.html');
+  if (estPage) {
+    // Pages : réseau d'abord (nouvelle version tout de suite), sinon copie hors ligne
+    event.respondWith(
+      fetch(req).then(function(rep) {
+        if (rep && rep.status === 200) {
+          const copie = rep.clone();
+          caches.open(CACHE_NAME).then(function(c) { c.put(req, copie); });
         }
-        var reponseAMettreDansCache = reponseReseau.clone();
-        caches.open(CACHE_NAME).then(function(cache) {
-          cache.put(event.request, reponseAMettreDansCache);
-        });
-        return reponseReseau;
+        return rep;
       }).catch(function() {
-        return caches.match('./index.html');
+        return caches.match(req, { ignoreSearch: true }).then(function(r) {
+          return r || caches.match('./index.html');
+        });
+      })
+    );
+    return;
+  }
+  // Autres fichiers (images…) : cache d'abord
+  event.respondWith(
+    caches.match(req).then(function(r) {
+      return r || fetch(req).then(function(rep) {
+        if (rep && rep.status === 200 && rep.type === 'basic') {
+          const copie = rep.clone();
+          caches.open(CACHE_NAME).then(function(c) { c.put(req, copie); });
+        }
+        return rep;
       });
     })
   );

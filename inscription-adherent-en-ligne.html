@@ -1493,18 +1493,15 @@ window.construireMembre = construireMembre;
     if(resp.ok){
       // Générer PDF
       try { genererPDF(membre); } catch(e){ console.warn('PDF non généré:', e); }
-      // Aussi sauvegarder Firebase en parallèle (optionnel)
+      // Dépôt dans la « boîte aux lettres » Firebase (v2.3 — sécurisé) :
+      // le formulaire AJOUTE la demande sans pouvoir lire ni modifier la liste des adhérents.
+      // L'application du club la récupère ensuite automatiquement.
       try {
-        db.collection('clubs').doc('main').get().then(function(snap){
-          var root;
-          if(snap.exists && snap.data().root){ root=JSON.parse(snap.data().root); }
-          else { root={version:2,current:'2026/2027',seasons:{'2026/2027':{members:[],sessions:[],events:[]}}}; }
-          if(!root.seasons) root.seasons={};
-          if(!root.seasons['2026/2027']) root.seasons['2026/2027']={members:[],sessions:[],events:[]};
-          var existe=root.seasons['2026/2027'].members.find(function(x){ return x.nom===membre.nom&&x.prenom===membre.prenom; });
-          if(existe){ Object.assign(existe,membre); } else { root.seasons['2026/2027'].members.push(membre); }
-          db.collection('clubs').doc('main').set({ root:JSON.stringify(root), _at:new Date().toISOString(), _by:'espace_adherent' });
-        }).catch(function(){});
+        if(db){
+          var depot = JSON.parse(JSON.stringify(membre)); // retire les valeurs vides non acceptées par Firebase
+          depot._recu = firebase.firestore.FieldValue.serverTimestamp();
+          db.collection('inscriptions').add(depot).catch(function(e){ console.warn('Dépôt Firebase non effectué :', e); });
+        }
       } catch(e){}
       document.getElementById('screen-form').style.display='none';
       // Sauvegarder le N° AVANT de cacher le formulaire
