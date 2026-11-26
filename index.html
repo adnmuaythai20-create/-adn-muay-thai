@@ -2260,7 +2260,7 @@ var CPT=(function(){
 const TEST=(typeof ADN_TEST!=='undefined')&&ADN_TEST;
 const LKEY=TEST?'adn_compta_v1_test':'adn_compta_v1';
 const DOCNAME=TEST?'test_compta':'compta';
-const COLLS=['ecritures','cotisations','dons','devis','factures'];
+const COLLS=['ecritures','cotisations','dons','devis','factures','plans'];
 const CAT_REC=['Cotisations','Dons','Subventions','Licences (part adhérent)','Manifestations / buvette','Prestations / ventes (factures)','Sponsoring / mécénat','Autres recettes'];
 const CAT_DEP=['Licences & assurance fédération','Matériel sportif','Location de salle','Compétitions & déplacements','Défraiements / rémunérations','Fournitures & bureau','Communication','Assurances','Frais bancaires','Autres dépenses'];
 const MODES=['Chèque','Prélèvement','Virement','Espèces','Carte bancaire'];
@@ -2279,7 +2279,7 @@ const DEF_SETTINGS={
   penalites:"Paiement à réception. Pour les clients professionnels : en cas de retard, pénalités au taux de 3 fois le taux d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.",
   iban:"", bic:"", debutSaison:9, soldeInitial:"0", soldeDate:"", u:0
 };
-function blank(){return {version:1,settings:Object.assign({},DEF_SETTINGS),ecritures:[],cotisations:[],dons:[],devis:[],factures:[]};}
+function blank(){return {version:1,settings:Object.assign({},DEF_SETTINGS),ecritures:[],cotisations:[],dons:[],devis:[],factures:[],plans:[]};}
 function norm(p){
   const b=blank(); if(!p||typeof p!=='object')return b;
   b.settings=Object.assign({},DEF_SETTINGS,p.settings||{});
@@ -2500,85 +2500,220 @@ function csvJournal(){
   toast('Journal exporté (ouvrable avec Excel).');
 }
 
-/* ===================== COTISATIONS ===================== */
-function cotOf(mid,season){return live('cotisations').filter(c=>c.memberId===mid&&c.season===season).sort((a,b)=>b.date.localeCompare(a.date))[0];}
+/* ===================== COTISATIONS (v2.4 : paiement en plusieurs fois) =====================
+   - « cotisations » = chaque VERSEMENT reçu (un adhérent peut en avoir plusieurs par saison)
+   - « plans »       = l'échéancier prévu (2 fois, 3 fois, mensualités…) — facultatif
+   La cotisation passe « Réglée » quand le total des versements atteint le montant dû. */
+function dueOf(mb){return num(mb.montant||200);}
+function versOf(mid,season){return live('cotisations').filter(c=>c.memberId===mid&&c.season===season).sort((a,b)=>a.date.localeCompare(b.date)||(a.u||0)-(b.u||0));}
+function cotOf(mid,season){const v=versOf(mid,season);return v[v.length-1];}
+function paidOf(mid,season){return Math.round(versOf(mid,season).reduce((s,c)=>s+num(c.montant),0)*100)/100;}
+function planOf(mid,season){return live('plans').filter(p=>p.memberId===mid&&p.season===season).sort((a,b)=>(b.u||0)-(a.u||0))[0];}
+/* état de chaque échéance : payée si le cumul versé couvre le cumul prévu */
+function planState(p,paid){
+  let cum=0;return (p.echeances||[]).map(e=>{cum=Math.round((cum+num(e.montant))*100)/100;
+    const ok=paid+0.001>=cum;return Object.assign({},e,{ok,late:!ok&&e.date&&e.date<today()});});
+}
+function cotState(mb,season){
+  if(mb.paid==='none')return {st:'none',due:0,paid:0,reste:0,vers:[],plan:null,ech:[],late:[]};
+  const due=dueOf(mb),vers=versOf(mb.id,season),paid=paidOf(mb.id,season),plan=planOf(mb.id,season);
+  const ech=plan?planState(plan,paid):[];
+  let st;
+  if(paid>0&&paid+0.001>=due)st='ok';
+  else if(paid===0&&mb.paid===true)st='okx';           // réglée avant la compta (détail non saisi)
+  else if(paid>0)st='part';
+  else st='wait';
+  const reste=(st==='ok'||st==='okx')?0:Math.round((due-paid)*100)/100;
+  return {st,due,paid,reste,vers,plan,ech,late:ech.filter(e=>e.late)};
+}
+function syncPaidFlag(mb,season){
+  if(!mb||mb.paid==='none'||season!==ROOT.current)return;
+  const s=cotState(mb,season);
+  const want=(s.st==='ok'||s.st==='okx');
+  if(mb.paid!==want){mb.paid=want;save();}
+}
 function pCotis(b){
   const season=ROOT.current;
-  const rows=DB.members.map(mb=>{const c=cotOf(mb.id,season);return {mb,c,st:mb.paid==='none'?'none':mb.paid===true?'ok':'wait'};});
+  const rows=DB.members.map(mb=>({mb,s:cotState(mb,season)}));
   const known=new Set(DB.members.map(x=>x.id));
   const orphans=live('cotisations').filter(c=>c.season===season&&!known.has(c.memberId));
-  let attendu=0,encaisse=0,nbWait=0;
-  rows.forEach(r=>{if(r.st==='none')return;const mt=num(r.mb.montant||200);attendu+=mt;if(r.st==='ok')encaisse+=r.c?num(r.c.montant):mt;else nbWait++;});
-  let list=rows;if(cotFilter)list=rows.filter(r=>r.st===cotFilter);
-  list.sort((a,b)=>({wait:0,ok:1,none:2}[a.st]-{wait:0,ok:1,none:2}[b.st])||(a.mb.nom||'').localeCompare(b.mb.nom||''));
+  let attendu=0,encaisse=0,nbWait=0,nbLate=0;
+  rows.forEach(({mb,s})=>{if(s.st==='none')return;attendu+=s.due;encaisse+=s.st==='okx'?s.due:s.paid;if(s.st==='wait'||s.st==='part')nbWait++;if(s.late.length)nbLate++;});
+  let list=rows;
+  if(cotFilter==='wait')list=rows.filter(r=>r.s.st==='wait'||r.s.st==='part');
+  else if(cotFilter==='ok')list=rows.filter(r=>r.s.st==='ok'||r.s.st==='okx');
+  else if(cotFilter==='part')list=rows.filter(r=>r.s.st==='part'||r.s.plan&&r.s.reste>0);
+  else if(cotFilter==='late')list=rows.filter(r=>r.s.late.length);
+  else if(cotFilter==='none')list=rows.filter(r=>r.s.st==='none');
+  const ord={wait:1,part:0,okx:2,ok:2,none:3};
+  list.sort((a,b)=>(b.s.late.length?1:0)-(a.s.late.length?1:0)||ord[a.s.st]-ord[b.s.st]||(a.mb.nom||'').localeCompare(b.mb.nom||''));
+  const badge=s=>s.st==='none'?'<span class="cp-badge grey">Sans cotisation</span>'
+    :s.st==='ok'||s.st==='okx'?'<span class="cp-badge ok">✔ Réglée</span>'
+    :s.st==='part'?`<span class="cp-badge wait">⏳ Partiel</span><div style="font-size:11.5px;margin-top:2px">${eur(s.paid)} / ${eur(s.due)} · <b>reste ${eur(s.reste)}</b></div>`
+    :'<span class="cp-badge no">✘ En attente</span>';
+  const planTxt=s=>s.plan?`<div style="font-size:11.5px;margin-top:3px">📅 ${s.ech.length}× : ${s.ech.map(e=>`<span style="white-space:nowrap;${e.late?'color:var(--no);font-weight:700':e.ok?'color:var(--ok)':''}">${e.ok?'✔':e.late?'⚠':'○'} ${frDate(e.date).slice(0,5)} ${eurPlain(e.montant).replace(',00','')}€</span>`).join(' · ')}</div>`:'';
   b.innerHTML=`
   <div class="tiles" style="margin-bottom:16px">
     <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px">${eur(attendu)}</div><div class="l">Cotisations attendues — saison ${esc(season)}</div></div>
     <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(encaisse)}</div><div class="l">Encaissées</div></div>
     <div class="tile"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(Math.max(0,attendu-encaisse))}</div><div class="l">Reste à encaisser</div></div>
-    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k">${nbWait}</div><div class="l">Adhérent(s) en attente</div></div>
+    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k">${nbWait}${nbLate?` <span style="font-size:14px;color:var(--no)">· ${nbLate} en retard</span>`:''}</div><div class="l">Adhérent(s) pas encore à jour</div></div>
   </div>
   <div class="card">
     <div class="toolbar">
-      <select class="flt" onchange="CPT.setCotFilter(this.value)">${sel([{v:'',l:'Tous les adhérents'},{v:'wait',l:'En attente de paiement'},{v:'ok',l:'Cotisation réglée'},{v:'none',l:'Sans cotisation (bureau…)'}],cotFilter)}</select>
+      <select class="flt" onchange="CPT.setCotFilter(this.value)">${sel([{v:'',l:'Tous les adhérents'},{v:'wait',l:'Pas encore à jour'},{v:'part',l:'Paiement en plusieurs fois'},{v:'late',l:'⚠ Échéance en retard'},{v:'ok',l:'Cotisation réglée'},{v:'none',l:'Sans cotisation (bureau…)'}],cotFilter)}</select>
       <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn o sm" onclick="CPT.copyLate()">📋 Copier la liste des retardataires</button>
       </div>
     </div>
-    <p class="muted" style="font-size:12.5px;margin-top:0">Saison affichée : <b>${esc(season)}</b> (changez-la en haut à droite). « Encaisser » marque la cotisation réglée, l'ajoute au journal et prépare le reçu.</p>
-    ${DB.members.length?`<div class="tablewrap"><table><thead><tr><th>Adhérent</th><th class="cp-hide-m">Catégorie</th><th style="text-align:right">Montant</th><th>Statut</th><th class="cp-hide-m">Paiement</th><th></th></tr></thead><tbody>
-    ${list.map(({mb,c,st})=>`<tr>
+    <p class="muted" style="font-size:12.5px;margin-top:0">Saison <b>${esc(season)}</b>. <b>💶 Encaisser</b> enregistre un paiement (total ou partiel) · <b>📅 Plusieurs fois</b> prépare un échéancier (2×, 3×, mensuel…) · <b>📜</b> montre les versements et les reçus.</p>
+    ${DB.members.length?`<div class="tablewrap"><table><thead><tr><th>Adhérent</th><th class="cp-hide-m">Catégorie</th><th style="text-align:right">Dû</th><th>Statut</th><th class="cp-hide-m">Paiements</th><th></th></tr></thead><tbody>
+    ${list.map(({mb,s})=>{const last=s.vers[s.vers.length-1];return `<tr>
       <td><b>${esc(mb.nom)}</b> ${esc(mb.prenom)}${mb.bureau?`<div class="muted" style="font-size:11.5px">${esc(mb.bureau)}</div>`:''}</td>
       <td class="cp-hide-m">${mb.cat?`<span class="tag ${catOf(mb.cat).cls}">${esc(catOf(mb.cat).lab)}</span>`:'—'}</td>
-      <td class="cp-amt">${st==='none'?'—':eur(c?c.montant:(mb.montant||200))}</td>
-      <td>${st==='none'?'<span class="cp-badge grey">Sans cotisation</span>':st==='ok'?'<span class="cp-badge ok">✔ Réglée</span>':'<span class="cp-badge no">✘ En attente</span>'}</td>
-      <td class="cp-hide-m" style="font-size:12.5px">${c?`${frDate(c.date)} · ${esc(c.mode)}${c.cheque?' n° '+esc(c.cheque):''}`:(st==='ok'?'<span class="muted">Détail non saisi</span>':'')}</td>
-      <td class="cp-act">${st==='wait'?`<button class="btn ok sm" onclick="CPT.encaisser('${mb.id}')">💶 Encaisser</button>`:''}
-        ${st==='ok'&&!c?`<button class="btn o sm" onclick="CPT.encaisser('${mb.id}')">Compléter</button>`:''}
-        ${c?`<button class="btn sm" onclick="CPT.printCot('${c.id}')">🧾 Reçu</button><button class="iconbtn" title="Annuler l'encaissement" onclick="CPT.annulerCot('${c.id}')">↩️</button>`:''}</td>
-    </tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>Aucun adhérent sur cette saison.</b></div>`}
+      <td class="cp-amt">${s.st==='none'?'—':eur(s.due)}</td>
+      <td>${badge(s)}${s.late.length?`<div style="font-size:11.5px;color:var(--no);font-weight:700;margin-top:2px">⚠ ${s.late.length} échéance(s) en retard</div>`:''}${planTxt(s)}</td>
+      <td class="cp-hide-m" style="font-size:12.5px">${s.vers.length?`${s.vers.length>1?s.vers.length+' versements · dernier ':''}${frDate(last.date)} · ${esc(last.mode)}${last.cheque?' n° '+esc(last.cheque):''}`:(s.st==='okx'?'<span class="muted">Détail non saisi</span>':'')}</td>
+      <td class="cp-act">${s.st==='wait'||s.st==='part'?`<button class="btn ok sm" onclick="CPT.encaisser('${mb.id}')">💶 Encaisser</button><button class="btn o sm" onclick="CPT.editPlan('${mb.id}')">📅 ${s.plan?'Échéancier':'Plusieurs fois'}</button>`:''}
+        ${s.st==='okx'?`<button class="btn o sm" onclick="CPT.encaisser('${mb.id}')">Compléter</button>`:''}
+        ${s.vers.length||s.plan?`<button class="iconbtn" title="Versements et reçus" onclick="CPT.histCot('${mb.id}')">📜</button>`:''}</td>
+    </tr>`;}).join('')}</tbody></table></div>`:`<div class="empty"><b>Aucun adhérent sur cette saison.</b></div>`}
     ${orphans.length?`<h3 style="margin-top:16px;font-size:14px">Paiements d'adhérents qui ne sont plus dans la liste</h3><div class="tablewrap"><table><tbody>${orphans.map(c=>`<tr><td>${esc(c.nom)}</td><td>${frDate(c.date)} · ${esc(c.mode)}</td><td class="cp-amt">${eur(c.montant)}</td><td class="cp-act"><button class="btn sm" onclick="CPT.printCot('${c.id}')">🧾 Reçu</button><button class="iconbtn" onclick="CPT.annulerCot('${c.id}')">↩️</button></td></tr>`).join('')}</tbody></table></div>`:''}
   </div>`;
 }
 function encaisser(mid){
   const mb=DB.members.find(x=>x.id===mid);if(!mb)return;
-  openModal('Encaisser la cotisation — '+esc(memberName(mb)),`
+  const season=ROOT.current,s=cotState(mb,season);
+  const legacy=s.st==='okx';
+  const next=s.ech.find(e=>!e.ok);
+  let def=legacy?s.due:s.reste;
+  if(next&&!legacy){
+    // montant restant de la prochaine échéance (tient compte d'un versement partiel)
+    let cum=0;for(const e of s.ech){cum+=num(e.montant);if(e===next)break;}
+    def=Math.min(s.reste,Math.round((cum-s.paid)*100)/100);
+  }
+  const already=legacy?0:s.paid;
+  openModal('Encaisser — '+esc(memberName(mb)),`
+    <div class="note" style="margin-bottom:10px;font-size:13px">Cotisation <b>${eur(s.due)}</b>${already?` · déjà payé <b>${eur(already)}</b>`:''} · reste <b>${eur(legacy?s.due:s.reste)}</b>${next&&!legacy?`<br>Prochaine échéance prévue : <b>${frDate(next.date)}</b>`:''}</div>
     <div class="grid2">
       <div class="field"><label>Date du paiement</label><input type="date" id="cc_date" value="${today()}"></div>
-      <div class="field"><label>Montant (€)</label><input id="cc_mt" inputmode="decimal" value="${esc(String(mb.montant||'200'))}"></div>
+      <div class="field"><label>Montant reçu (€) — un paiement partiel est possible</label><input id="cc_mt" inputmode="decimal" value="${esc(eurPlain(def).replace(/\s/g,''))}"></div>
     </div>
     <div class="grid2">
-      <div class="field"><label>Mode de paiement</label><select id="cc_mode">${sel(MODES,'Chèque')}</select></div>
-      <div class="field"><label>N° de chèque / référence</label><input id="cc_chq"></div>
+      <div class="field"><label>Mode de paiement</label><select id="cc_mode">${sel(MODES,next&&next.mode||'Chèque')}</select></div>
+      <div class="field"><label>N° de chèque / référence</label><input id="cc_chq" value="${esc(next&&next.cheque||'')}"></div>
     </div>
-    <div class="field"><label>Banque (chèque) / remarque</label><input id="cc_bank" placeholder="ex. Crédit Agricole"></div>
-    <p class="muted" style="font-size:12.5px">Saison <b>${esc(ROOT.current)}</b>. La cotisation passera « Réglée » dans la fiche adhérent et une recette sera ajoutée au journal.</p>`,
+    <div class="field"><label>Banque (chèque) / remarque</label><input id="cc_bank" value="${esc(next&&next.banque||'')}" placeholder="ex. Crédit Agricole"></div>`,
   ()=>{
     const mt=num(v('cc_mt'));if(!(mt>0)){toast('Indiquez un montant.');return false;}
+    const max=legacy?s.due:s.reste;
+    if(mt>max+0.001){toast('Le montant dépasse le reste à payer ('+eur(max)+').');return false;}
     const d=v('cc_date')||today(),mode=v('cc_mode'),chq=v('cc_chq').trim(),bank=v('cc_bank').trim();
-    const c=touch({id:uid(),memberId:mb.id,season:ROOT.current,nom:memberName(mb),date:d,montant:mt,mode,cheque:chq,banque:bank,recuNo:nextNum('RC','cotisations','recuNo',yearOf(d))});
-    const e=addEcriture({date:d,type:'recette',cat:'Cotisations',libelle:'Cotisation '+ROOT.current+' — '+memberName(mb),tiers:memberName(mb),mode,ref:chq,montant:mt,link:{k:'cot',id:c.id}});
+    const nVers=versOf(mb.id,season).length+1;
+    const c=touch({id:uid(),memberId:mb.id,season,nom:memberName(mb),date:d,montant:mt,mode,cheque:chq,banque:bank,recuNo:nextNum('RC','cotisations','recuNo',yearOf(d)),versementNo:nVers});
+    const e=addEcriture({date:d,type:'recette',cat:'Cotisations',libelle:'Cotisation '+season+' — '+memberName(mb)+(mt+0.001<s.due?' (versement '+nVers+')':''),tiers:memberName(mb),mode,ref:chq,montant:mt,link:{k:'cot',id:c.id}});
     c.ecritureId=e.id;CP.cotisations.push(c);saveCP();
-    mb.paid=true;mb.montant=String(mt).replace('.',',');save();
-    toast('Cotisation encaissée.');setTimeout(()=>{rerender();printCot(c.id);},0);
+    syncPaidFlag(mb,season);
+    const after=cotState(mb,season);
+    toast(after.st==='ok'?'Cotisation réglée en totalité ✔':'Versement enregistré — reste '+eur(after.reste)+'.');
+    setTimeout(()=>{rerender();printCot(c.id);},0);
   });
 }
 function annulerCot(cid){
   const c=byId('cotisations',cid);if(!c)return;
-  confirmBox("Annuler l'encaissement de "+esc(c.nom)+' ?',"La recette sera retirée du journal et la cotisation repassera « En attente ». Le numéro de reçu "+esc(c.recuNo)+" ne sera pas réutilisé.",()=>{
+  confirmBox("Annuler ce versement de "+eur(c.montant)+" ("+esc(c.nom)+") ?","La recette sera retirée du journal et le reste à payer recalculé. Le numéro de reçu "+esc(c.recuNo)+" ne sera pas réutilisé.",()=>{
     delRec('cotisations',cid);if(c.ecritureId)delRec('ecritures',c.ecritureId);saveCP();
-    const mb=DB.members.find(x=>x.id===c.memberId);if(mb&&c.season===ROOT.current&&!cotOf(mb.id,c.season)){mb.paid=false;save();}
-    rerender();toast('Encaissement annulé.');
+    const mb=DB.members.find(x=>x.id===c.memberId);
+    if(mb&&c.season===ROOT.current){const was=mb.paid;if(was===true&&paidOf(mb.id,c.season)===0)mb.paid=false;syncPaidFlag(mb,c.season);if(mb.paid!==was)save();}
+    rerender();toast('Versement annulé.');
   });
 }
+/* ----- échéancier (2×, 3×, mensuel…) ----- */
+let planDraft=null;
+function splitPlan(total,n,first,mode){
+  const cents=Math.round(total*100),base=Math.floor(cents/n),rest=cents-base*n;
+  const out=[];for(let i=0;i<n;i++){const d=new Date(first+'T12:00:00');d.setMonth(d.getMonth()+i);
+    out.push({n:i+1,date:d.toISOString().slice(0,10),montant:(base+(i<rest?1:0))/100,mode,cheque:'',banque:''});}
+  return out;
+}
+function planRows(){
+  return `<table class="cp-lines"><thead><tr><th style="width:34px">N°</th><th>Date prévue</th><th style="width:100px">Montant €</th><th>Mode</th><th>N° chèque</th></tr></thead><tbody>
+  ${planDraft.echeances.map((e,i)=>`<tr><td><b>${i+1}</b></td>
+    <td><input type="date" value="${esc(e.date)}" onchange="CPT.setEch(${i},'date',this.value)"></td>
+    <td><input inputmode="decimal" value="${esc(eurPlain(e.montant).replace(/\s/g,''))}" oninput="CPT.setEch(${i},'montant',this.value)"></td>
+    <td><select onchange="CPT.setEch(${i},'mode',this.value)">${sel(MODES,e.mode)}</select></td>
+    <td><input value="${esc(e.cheque||'')}" oninput="CPT.setEch(${i},'cheque',this.value)" placeholder="si chèques remis d'avance"></td></tr>`).join('')}
+  </tbody></table><div class="cp-total" id="pl_tot"></div>`;
+}
+function planTotal(){const t=planDraft.echeances.reduce((s,e)=>s+num(e.montant),0);const el=document.getElementById('pl_tot');
+  if(el){const ok=Math.abs(t-planDraft.total)<0.005;el.innerHTML=`Total des échéances : ${eur(t)} ${ok?'<span style="color:var(--ok)">✔</span>':`<span style="color:var(--no)">≠ ${eur(planDraft.total)} dû</span>`}`;}}
+function setEch(i,k,val){planDraft.echeances[i][k]=k==='montant'?num(val):val;if(k==='montant')planTotal();}
+function regenPlan(){
+  const n=parseInt(v('pl_n'),10)||3,first=v('pl_first')||today(),mode=v('pl_mode');
+  const tot=num(v('pl_total'));if(!(tot>0)){toast('Indiquez le montant total.');return;}
+  planDraft.total=tot;planDraft.echeances=splitPlan(tot,n,first,mode);
+  document.getElementById('pl_box').innerHTML=planRows();planTotal();
+}
+function editPlan(mid){
+  const mb=DB.members.find(x=>x.id===mid);if(!mb)return;
+  const season=ROOT.current,s=cotState(mb,season),p=s.plan;
+  planDraft=p?JSON.parse(JSON.stringify(p)):{memberId:mb.id,season,total:s.due,echeances:splitPlan(s.due,3,today(),'Chèque')};
+  const n=planDraft.echeances.length;
+  openModal('Paiement en plusieurs fois — '+esc(memberName(mb)),`
+    ${s.paid?`<div class="note" style="margin-bottom:10px;font-size:13px">Déjà versé : <b>${eur(s.paid)}</b>. Les premières échéances sont cochées automatiquement à mesure des paiements.</div>`:''}
+    <div class="grid3">
+      <div class="field"><label>Montant total de la cotisation (€)</label><input id="pl_total" inputmode="decimal" value="${esc(eurPlain(planDraft.total).replace(/\s/g,''))}"></div>
+      <div class="field"><label>Nombre de paiements</label><select id="pl_n">${sel([2,3,4,5,6,7,8,9,10].map(k=>({v:k,l:k===2?'2 fois':k===3?'3 fois':k+' mensualités'})),n)}</select></div>
+      <div class="field"><label>Date du 1er paiement</label><input type="date" id="pl_first" value="${esc(planDraft.echeances[0]?planDraft.echeances[0].date:today())}"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Mode habituel</label><select id="pl_mode">${sel(MODES,planDraft.echeances[0]?planDraft.echeances[0].mode:'Chèque')}</select></div>
+      <div class="field" style="display:flex;align-items:flex-end"><button class="btn o" type="button" onclick="CPT.regenPlan()">↻ Recalculer les échéances (une par mois)</button></div>
+    </div>
+    <div id="pl_box">${planRows()}</div>
+    <p class="muted" style="font-size:12px">Vous pouvez modifier chaque date et chaque montant. Pour des chèques remis d'avance, notez leur numéro : ils seront proposés automatiquement au moment d'encaisser.</p>
+    ${p?`<button class="btn warn sm" type="button" onclick="CPT.delPlan('${p.id}')">🗑 Supprimer cet échéancier</button>`:''}`,
+  ()=>{
+    const tot=num(v('pl_total'));if(!(tot>0)){toast('Indiquez le montant total.');return false;}
+    planDraft.total=tot;
+    if(planDraft.echeances.some(e=>!e.date||!(num(e.montant)>0))){toast('Chaque échéance doit avoir une date et un montant.');return false;}
+    const sum=planDraft.echeances.reduce((x,e)=>x+num(e.montant),0);
+    if(Math.abs(sum-tot)>=0.005){toast('Le total des échéances ('+eur(sum)+') doit être égal à '+eur(tot)+'. Cliquez sur « Recalculer ».');return false;}
+    planDraft.echeances=planDraft.echeances.map((e,i)=>({n:i+1,date:e.date,montant:num(e.montant),mode:e.mode,cheque:(e.cheque||'').trim(),banque:e.banque||''}));
+    if(p){Object.assign(p,planDraft);touch(p);}else{CP.plans.push(touch(Object.assign({id:uid()},planDraft)));}
+    if(Math.abs(dueOf(mb)-tot)>=0.005){mb.montant=String(tot).replace('.',',');save();}
+    saveCP();syncPaidFlag(mb,season);toast('Échéancier enregistré : '+planDraft.echeances.length+' paiements.');
+    const pid=(p||CP.plans[CP.plans.length-1]).id;
+    setTimeout(()=>{rerender();printPlan(pid);},0);
+  });
+  const md=document.querySelector('#modalRoot .modal');if(md)md.classList.add('cp-wide');
+  planTotal();
+}
+function delPlan(pid){const p=byId('plans',pid);if(!p)return;closeModal();confirmBox('Supprimer cet échéancier ?','Les versements déjà enregistrés sont conservés.',()=>{delRec('plans',pid);saveCP();rerender();toast('Échéancier supprimé.');});}
+function histCot(mid){
+  const mb=DB.members.find(x=>x.id===mid);if(!mb)return;const season=ROOT.current,s=cotState(mb,season);
+  openModal('Versements — '+esc(memberName(mb))+' — saison '+esc(season),`
+    <div class="cp-kv" style="margin-bottom:10px"><b>Cotisation</b><span>${eur(s.due)}</span><b>Déjà versé</b><span>${eur(s.paid)}</span><b>Reste à payer</b><span>${s.st==='okx'?'0 (réglée avant la compta)':eur(s.reste)}</span></div>
+    ${s.vers.length?`<div class="tablewrap"><table><thead><tr><th>Date</th><th>Mode</th><th style="text-align:right">Montant</th><th>Reçu</th><th></th></tr></thead><tbody>
+    ${s.vers.map(c=>`<tr><td>${frDate(c.date)}</td><td>${esc(c.mode)}${c.cheque?' n° '+esc(c.cheque):''}</td><td class="cp-amt">${eur(c.montant)}</td><td>${esc(c.recuNo)}</td>
+      <td class="cp-act"><button class="btn sm" onclick="CPT.printCot('${c.id}')">🧾</button><button class="iconbtn" title="Annuler ce versement" onclick="CPT.annulerCot('${c.id}')">↩️</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="muted">Aucun versement enregistré.</p>'}
+    ${s.plan?`<h3 style="font-size:14px;margin:14px 0 6px">📅 Échéancier</h3><div class="tablewrap"><table><tbody>${s.ech.map(e=>`<tr><td>${e.n}</td><td>${frDate(e.date)}</td><td class="cp-amt">${eur(e.montant)}</td><td>${esc(e.mode)}${e.cheque?' n° '+esc(e.cheque):''}</td><td>${e.ok?'<span class="cp-badge ok">✔ payée</span>':e.late?'<span class="cp-badge no">⚠ en retard</span>':'<span class="cp-badge grey">à venir</span>'}</td></tr>`).join('')}</tbody></table></div>`:''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      ${s.plan?`<button class="btn o sm" onclick="CPT.printPlan('${s.plan.id}')">🖨 Imprimer l'échéancier</button>`:''}
+      ${s.vers.length>1&&s.st==='ok'?`<button class="btn ok sm" onclick="CPT.printCotTotal('${mb.id}')">🧾 Reçu global de la saison</button>`:''}
+    </div>`,()=>{});
+  closeOnly();
+}
 function copyLate(){
-  const late=DB.members.filter(x=>x.paid!=='none'&&x.paid!==true).sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));
+  const season=ROOT.current;
+  const late=DB.members.map(mb=>({mb,s:cotState(mb,season)})).filter(r=>r.s.st==='wait'||r.s.st==='part').sort((a,b)=>(a.mb.nom||'').localeCompare(b.mb.nom||''));
   if(!late.length){toast('Tout le monde est à jour 👏');return;}
-  const txt='Cotisations en attente — saison '+ROOT.current+'\n'+late.map(x=>'• '+memberName(x)+' — '+eur(x.montant||200)+(x.tel?' — '+x.tel:'')).join('\n');
-  const done=()=>toast(late.length+' retardataire(s) copié(s). Collez dans WhatsApp ou un e-mail.');
+  const txt='Cotisations en attente — saison '+season+'\n'+late.map(({mb,s})=>'• '+memberName(mb)+' — reste '+eur(s.reste)+(s.paid?' (déjà versé '+eur(s.paid)+')':'')+(s.late.length?' — ⚠ échéance du '+frDate(s.late[0].date)+' en retard':'')+(mb.tel?' — '+mb.tel:'')).join('\n');
+  const done=()=>toast(late.length+' adhérent(s) copié(s). Collez dans WhatsApp ou un e-mail.');
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>showText(txt));else showText(txt);
 }
-function showText(t){openModal('Liste à copier',`<textarea style="height:240px">${esc(t)}</textarea>`,()=>{});}
+function showText(t){openModal('Liste à copier',`<textarea style="height:240px">${esc(t)}</textarea>`,()=>{});closeOnly();}
+function closeOnly(){const f=document.querySelector('#modalRoot .foot');if(f)f.innerHTML='<button class="btn" onclick="closeModal()">Fermer</button>';}
 
 /* ===================== DONS & REÇUS FISCAUX ===================== */
 function pDons(b){
@@ -2896,15 +3031,47 @@ function sigBlock(nom,qualite,lieuDate){const s=CP.settings;return `<div class="
 
 function printCot(cid){
   const c=byId('cotisations',cid);if(!c)return;const s=CP.settings;const mb=DB.members.find(x=>x.id===c.memberId);
+  // situation au moment de ce versement (versements jusqu'à celui-ci inclus)
+  const all=versOf(c.memberId,c.season);const idx=all.findIndex(x=>x.id===c.id);
+  const cumul=Math.round(all.slice(0,idx+1).reduce((t,x)=>t+num(x.montant),0)*100)/100;
+  const due=mb?dueOf(mb):num(c.montant);const reste=Math.max(0,Math.round((due-cumul)*100)/100);
+  const partiel=reste>0.001||all.length>1;
   showPrint('Reçu cotisation '+c.recuNo,`${head()}
-    <h1>Reçu de cotisation</h1><div class="big">N° ${esc(c.recuNo)}</div>
+    <h1>Reçu de cotisation${partiel?' — versement'+(all.length>1||reste>0?' n° '+(idx+1):''):''}</h1><div class="big">N° ${esc(c.recuNo)}</div>
     <div class="box" style="margin-top:6mm"><p>L'association <b>${esc(s.nom)}</b> reconnaît avoir reçu de :</p>
       <p class="big">${esc(c.nom)}</p>${mb&&mb.num?`<p class="small">N° adhérent : ${esc(mb.num)}</p>`:''}
       <p>la somme de <b>${eur(c.montant)}</b><br><span class="small">(${esc(euroLettres(c.montant))})</span></p>
       <p>au titre de la <b>cotisation pour la saison ${esc(c.season)}</b>.</p>
       <p>Paiement reçu le <b>${frDate(c.date)}</b> par <b>${esc(c.mode)}</b>${c.cheque?' n° '+esc(c.cheque):''}${c.banque?' ('+esc(c.banque)+')':''}.</p></div>
+    ${partiel?`<div class="box"><b>Situation de la cotisation</b><br>Montant de la cotisation : ${eur(due)}<br>Total versé à ce jour : <b>${eur(cumul)}</b><br>${reste>0.001?`Reste à payer : <b>${eur(reste)}</b>`:'<b>Cotisation intégralement réglée.</b>'}</div>`:''}
     <p class="small">Ce reçu atteste du paiement de la cotisation. Il n'ouvre pas droit à réduction d'impôt.</p>
     ${sigBlock(s.tresorier,'Le/La trésorier(ère)','Fait à '+esc(s.ville)+', le '+frDate(c.date))}`);
+}
+function printCotTotal(mid){
+  const mb=DB.members.find(x=>x.id===mid);if(!mb)return;const s=CP.settings,season=ROOT.current;
+  const vers=versOf(mid,season),tot=paidOf(mid,season);
+  showPrint('Reçu cotisation '+season+' '+memberName(mb),`${head()}
+    <h1>Reçu de cotisation — saison ${esc(season)}</h1>
+    <div class="box" style="margin-top:6mm"><p>L'association <b>${esc(s.nom)}</b> reconnaît avoir reçu de <b>${esc(memberName(mb))}</b>${mb.num?` (n° adhérent ${esc(mb.num)})`:''} la somme totale de <b>${eur(tot)}</b> <span class="small">(${esc(euroLettres(tot))})</span> au titre de la cotisation pour la saison ${esc(season)}, versée en ${vers.length} fois :</p>
+    <table><thead><tr><th>Date</th><th>Mode</th><th>Reçu n°</th><th class="r">Montant</th></tr></thead><tbody>
+    ${vers.map(c=>`<tr><td>${frDate(c.date)}</td><td>${esc(c.mode)}${c.cheque?' n° '+esc(c.cheque):''}</td><td>${esc(c.recuNo)}</td><td class="r">${eur(c.montant)}</td></tr>`).join('')}
+    <tr><td colspan="3" class="r"><b>Total</b></td><td class="r"><b>${eur(tot)}</b></td></tr></tbody></table>
+    <p style="margin-bottom:0"><b>Cotisation intégralement réglée.</b></p></div>
+    <p class="small">Ce reçu atteste du paiement de la cotisation. Il n'ouvre pas droit à réduction d'impôt.</p>
+    ${sigBlock(s.tresorier,'Le/La trésorier(ère)','Fait à '+esc(s.ville)+', le '+frDate(today()))}`);
+}
+function printPlan(pid){
+  const p=byId('plans',pid);if(!p)return;const s=CP.settings;const mb=DB.members.find(x=>x.id===p.memberId);
+  const nom=mb?memberName(mb):'';const ech=planState(p,paidOf(p.memberId,p.season));
+  showPrint('Échéancier '+nom,`${head()}
+    <h1>Échéancier de paiement de la cotisation</h1>
+    <p><b>Adhérent :</b> ${esc(nom)}${mb&&mb.num?` — n° ${esc(mb.num)}`:''}<br><b>Saison :</b> ${esc(p.season)}<br><b>Montant total :</b> ${eur(p.total)} <span class="small">(${esc(euroLettres(p.total))})</span>, payable en ${ech.length} fois.</p>
+    <table><thead><tr><th>N°</th><th>Date prévue</th><th>Mode</th><th>N° chèque</th><th class="r">Montant</th><th>Payée</th></tr></thead><tbody>
+    ${ech.map(e=>`<tr><td>${e.n}</td><td>${frDate(e.date)}</td><td>${esc(e.mode||'')}</td><td>${esc(e.cheque||'')}</td><td class="r">${eur(e.montant)}</td><td>${e.ok?'☒':'☐'}</td></tr>`).join('')}
+    <tr><td colspan="4" class="r"><b>Total</b></td><td class="r"><b>${eur(p.total)}</b></td><td></td></tr></tbody></table>
+    <p class="small">En cas de paiement par chèques remis d'avance, chaque chèque est encaissé à la date indiquée. Un reçu est remis à chaque paiement.</p>
+    <div class="two" style="margin-top:8mm"><div class="box"><b>L'adhérent (ou son représentant légal)</b><br><span class="small">Date et signature :</span><div style="height:20mm"></div></div>
+    <div class="box"><b>Pour l'association</b>${s.tresorier?' — '+esc(s.tresorier):''}<br><span class="small">Date et signature :</span>${s.signImg&&false?'':'<div style="height:20mm"></div>'}</div></div>`);
 }
 function printDon(id){
   const d=byId('dons',id);if(!d)return;const s=CP.settings;
@@ -2984,7 +3151,7 @@ return {
   page,go:go2,start,stop,setPeriod:p=>{period=p;render();},setJType:t=>{jType=t;render();},
   setJSearch:q=>{jSearch=q;render();const e=document.getElementById('cpJs');if(e){e.focus();e.setSelectionRange(q.length,q.length);}},
   setCotFilter:f=>{cotFilter=f;render();},setDonYear:y=>{donYear=y;render();},
-  editEcr,delEcr,pointe,csvJournal,encaisser,annulerCot,copyLate,printCot,
+  editEcr,delEcr,pointe,csvJournal,encaisser,annulerCot,copyLate,printCot,printCotTotal,printPlan,editPlan,delPlan,regenPlan,setEch,histCot,
   editDon,fillDonor,delDon,printDon,printRecap,
   editDoc,fillClient,setLine,addLine,rmLine,setDevSt,dupDoc,delDevis,toFacture,payFacture,unpayFacture,cancelFacture,printDoc,
   printBilan,saveSettings,loadSig,clearSig,exportJSON,importJSON,doPrint,closePrint,
@@ -3012,6 +3179,6 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
   z-index:9999;
   pointer-events:none;
   font-family:monospace;
-">v2.3 — Novembre 2026 (Compta + sécurité)</div>
+">v2.4 — Novembre 2026 (paiement en plusieurs fois)</div>
 </body>
 </html>
