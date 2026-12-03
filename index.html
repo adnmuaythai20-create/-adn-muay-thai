@@ -241,6 +241,11 @@ tr:hover td{background:#fafcff}
 .cp-check input{width:auto}
 .cp-sig{max-height:70px;max-width:220px;display:block;margin-top:6px;border:1px dashed var(--bd);border-radius:6px;background:#fff}
 .cp-show-m{display:none}
+.tile.cp-click{cursor:pointer;transition:transform .12s,box-shadow .12s}
+.tile.cp-click:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(14,58,107,.16)}
+.tile.cp-click:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.tile.cp-on{outline:3px solid var(--blue);outline-offset:-3px}
+.cp-late-link{cursor:pointer;text-decoration:underline}
 @media(max-width:640px){.grid3{grid-template-columns:1fr}.cp-hide-m{display:none}.cp-show-m{display:inline-block}
   .navwrap{flex-wrap:wrap}.nav{flex-basis:100%;order:2}.season{order:1;padding-top:8px}
   #main .tile .k{font-size:20px!important}}
@@ -2288,7 +2293,15 @@ function norm(p){
 }
 function load(){try{const r=localStorage.getItem(LKEY);if(r)return norm(JSON.parse(r));}catch(e){}return blank();}
 let CP=load();
-let sub='journal', period=null, jType='', jSearch='', cotFilter='', donYear=String(new Date().getFullYear());
+let sub='journal', period=null, jType='', jSearch='', cotFilter='', donFilter='', donYear=String(new Date().getFullYear());
+/* tuiles cliquables : un clic filtre la liste en dessous */
+function tileA(k,val,on){return `class="tile cp-click${on?' cp-on':''}" role="button" tabindex="0" title="Cliquer pour afficher la liste correspondante" onclick="CPT.tile('${k}','${val}')"`;}
+function tile(k,val){
+  if(k==='j')jType=val;else if(k==='c')cotFilter=val;else if(k==='d')donFilter=val;
+  render();
+  setTimeout(()=>{const c=document.querySelector('#cpBody .card');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},60);
+}
+function tileGo(t){sub='journal';jType=t;tile('j',t);}
 
 /* ---------- utilitaires ---------- */
 const now=()=>Date.now();
@@ -2435,10 +2448,10 @@ function pJournal(b){
   list.sort((a,b)=>b.date.localeCompare(a.date)||(b.u||0)-(a.u||0));
   b.innerHTML=`
   <div class="tiles" style="margin-bottom:16px">
-    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(t.rec)}</div><div class="l">Recettes — ${esc(periodLabel())}</div></div>
-    <div class="tile"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(t.dep)}</div><div class="l">Dépenses — ${esc(periodLabel())}</div></div>
-    <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px;color:${t.sol<0?'var(--no)':'var(--deep)'}">${eur(t.sol)}</div><div class="l">Résultat de la période</div></div>
-    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k" style="font-size:24px">${eur(tresorerie())}</div><div class="l">Trésorerie actuelle (banque + caisse)</div></div>
+    <div ${tileA("j","recette",jType==='recette')}><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(t.rec)}</div><div class="l">Recettes — ${esc(periodLabel())}</div></div>
+    <div ${tileA("j","depense",jType==='depense')}><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(t.dep)}</div><div class="l">Dépenses — ${esc(periodLabel())}</div></div>
+    <div ${tileA("j","",false)}><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px;color:${t.sol<0?'var(--no)':'var(--deep)'}">${eur(t.sol)}</div><div class="l">Résultat de la période</div></div>
+    <div ${tileA("j","",false)}><i class="accent" style="background:var(--orange)"></i><div class="k" style="font-size:24px">${eur(tresorerie())}</div><div class="l">Trésorerie actuelle (banque + caisse)</div></div>
   </div>
   <div class="card">
     <div class="toolbar">
@@ -2554,10 +2567,10 @@ function pCotis(b){
   const planTxt=s=>s.plan?`<div style="font-size:11.5px;margin-top:3px">📅 ${s.ech.length}× : ${s.ech.map(e=>`<span style="white-space:nowrap;${e.late?'color:var(--no);font-weight:700':e.ok?'color:var(--ok)':''}">${e.ok?'✔':e.late?'⚠':'○'} ${frDate(e.date).slice(0,5)} ${eurPlain(e.montant).replace(',00','')}€</span>`).join(' · ')}</div>`:'';
   b.innerHTML=`
   <div class="tiles" style="margin-bottom:16px">
-    <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px">${eur(attendu)}</div><div class="l">Cotisations attendues — saison ${esc(season)}</div></div>
-    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(encaisse)}</div><div class="l">Encaissées</div></div>
-    <div class="tile"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(Math.max(0,attendu-encaisse))}</div><div class="l">Reste à encaisser</div></div>
-    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k">${nbWait}${nbLate?` <span style="font-size:14px;color:var(--no)">· ${nbLate} en retard</span>`:''}</div><div class="l">Adhérent(s) pas encore à jour</div></div>
+    <div ${tileA("c","",!cotFilter)}><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px">${eur(attendu)}</div><div class="l">Cotisations attendues — saison ${esc(season)}</div></div>
+    <div ${tileA("c","ok",cotFilter==='ok')}><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(encaisse)}</div><div class="l">Encaissées</div></div>
+    <div ${tileA("c","wait",cotFilter==='wait')}><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(Math.max(0,attendu-encaisse))}</div><div class="l">Reste à encaisser</div></div>
+    <div ${tileA("c","wait",false)}><i class="accent" style="background:var(--orange)"></i><div class="k">${nbWait}${nbLate?` <span class="cp-late-link" title="Voir les échéances en retard" onclick="event.stopPropagation();CPT.tile('c','late')" style="font-size:14px;color:var(--no)">· ${nbLate} en retard</span>`:''}</div><div class="l">Adhérent(s) pas encore à jour</div></div>
   </div>
   <div class="card">
     <div class="toolbar">
@@ -2718,16 +2731,18 @@ function closeOnly(){const f=document.querySelector('#modalRoot .foot');if(f)f.i
 /* ===================== DONS & REÇUS FISCAUX ===================== */
 function pDons(b){
   const years=new Set([String(new Date().getFullYear())]);live('dons').forEach(d=>years.add(yearOf(d.date)));
-  const list=live('dons').filter(d=>yearOf(d.date)===donYear).sort((a,b)=>b.date.localeCompare(a.date));
+  const all=live('dons').filter(d=>yearOf(d.date)===donYear).sort((a,b)=>b.date.localeCompare(a.date));
+  const list=all;
+  const shown=donFilter==='recu'?all.filter(d=>d.recu):all;
   const recus=list.filter(d=>d.recu);
   const totNum=recus.filter(d=>d.nature!=='nature').reduce((s,d)=>s+num(d.montant),0);
   const totNat=recus.filter(d=>d.nature==='nature').reduce((s,d)=>s+num(d.montant),0);
   b.innerHTML=`
   ${CP.settings.interetGeneral?'':`<div class="note" style="margin-bottom:12px">Les reçus fiscaux sont désactivés dans les réglages (association non reconnue d'intérêt général). Les dons sont enregistrés sans reçu fiscal.</div>`}
   <div class="tiles" style="margin-bottom:16px">
-    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(list.reduce((s,d)=>s+num(d.montant),0))}</div><div class="l">Dons reçus en ${esc(donYear)}</div></div>
-    <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k">${recus.length}</div><div class="l">Reçus fiscaux émis en ${esc(donYear)}</div></div>
-    <div class="tile"><i class="accent" style="background:var(--orange)"></i><div class="k" style="font-size:24px">${eur(totNum+totNat)}</div><div class="l">Montant total des reçus émis</div></div>
+    <div ${tileA("d","",!donFilter)}><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(list.reduce((s,d)=>s+num(d.montant),0))}</div><div class="l">Dons reçus en ${esc(donYear)}</div></div>
+    <div ${tileA("d","recu",donFilter==='recu')}><i class="accent" style="background:var(--blue)"></i><div class="k">${recus.length}</div><div class="l">Reçus fiscaux émis en ${esc(donYear)}</div></div>
+    <div class="tile cp-click" role="button" tabindex="0" title="Ouvrir le récapitulatif annuel" onclick="CPT.printRecap()"><i class="accent" style="background:var(--orange)"></i><div class="k" style="font-size:24px">${eur(totNum+totNat)}</div><div class="l">Montant total des reçus émis</div></div>
   </div>
   <div class="card">
     <div class="toolbar">
@@ -2737,14 +2752,15 @@ function pDons(b){
         <button class="btn o sm" onclick="CPT.printRecap()">📄 Récapitulatif annuel</button>
       </div>
     </div>
-    ${list.length?`<div class="tablewrap"><table><thead><tr><th>N° reçu</th><th>Date</th><th>Donateur</th><th class="cp-hide-m">Nature / mode</th><th style="text-align:right">Montant</th><th></th></tr></thead><tbody>
-    ${list.map(d=>`<tr>
-      <td>${d.recu?`<b>${esc(d.numero)}</b>`:'<span class="cp-badge grey">sans reçu</span>'}</td>
+    ${donFilter?`<div class="note" style="margin-bottom:10px;font-size:13px">Affichage : <b>dons avec reçu fiscal</b> — <a href="javascript:CPT.tile('d','')">voir tous les dons</a></div>`:''}
+    ${shown.length?`<div class="tablewrap"><table><thead><tr><th>N° reçu</th><th>Date</th><th>Donateur</th><th class="cp-hide-m">Nature / mode</th><th style="text-align:right">Montant</th><th></th></tr></thead><tbody>
+    ${shown.map(d=>`<tr>
+      <td>${d.recu?`<b>${esc(d.numero)}</b>${d.envoye?`<div style="font-size:11px;color:var(--ok);margin-top:2px" title="${esc(d.envoyeVia||'')}">✉ envoyé le ${frDate(d.envoye)}</div>`:''}`:'<span class="cp-badge grey">sans reçu</span>'}</td>
       <td>${frDate(d.date)}</td>
-      <td><b>${esc(d.nom)}</b> ${esc(d.prenom||'')}${d.ville?`<div class="muted" style="font-size:12px">${esc(d.ville)}</div>`:''}</td>
+      <td><b>${esc(d.nom)}</b> ${esc(d.prenom||'')}${d.ville?`<div class="muted" style="font-size:12px">${esc(d.ville)}</div>`:''}${d.affectation?`<div style="font-size:12px;margin-top:2px;color:var(--deep)">📝 ${esc(d.affectation)}</div>`:''}</td>
       <td class="cp-hide-m" style="font-size:12.5px">${d.nature==='nature'?'En nature':'Numéraire · '+esc(d.mode||'')}</td>
       <td class="cp-amt cp-in">${eur(d.montant)}</td>
-      <td class="cp-act">${d.recu?`<button class="btn sm" onclick="CPT.printDon('${d.id}')">🧾 Reçu fiscal</button>`:''}<button class="iconbtn" onclick="CPT.editDon('${d.id}')" title="Modifier">✏️</button><button class="iconbtn" onclick="CPT.delDon('${d.id}')" title="Supprimer">🗑</button></td>
+      <td class="cp-act">${d.recu?`<button class="btn sm" onclick="CPT.printDon('${d.id}')">🧾 Reçu</button><button class="btn ok sm" onclick="CPT.sendDon('${d.id}')">✉ Envoyer</button>`:''}<button class="iconbtn" onclick="CPT.editDon('${d.id}')" title="Modifier">✏️</button><button class="iconbtn" onclick="CPT.delDon('${d.id}')" title="Supprimer">🗑</button></td>
     </tr>`).join('')}</tbody></table></div>`:`<div class="empty"><b>Aucun don enregistré en ${esc(donYear)}.</b><br>Cliquez sur « Nouveau don » : le reçu fiscal est numéroté et rempli automatiquement.</div>`}
   </div>
   <div class="card" style="margin-top:16px">
@@ -2782,15 +2798,18 @@ function editDon(id){
       <div class="field"><label>N° chèque / référence</label><input id="cd_ref" value="${esc(d.ref||'')}"></div>
     </div>
     <div class="field"><label>Forme du don</label><select id="cd_forme">${sel([{v:'manuel',l:'Déclaration de don manuel (cas habituel)'},{v:'ssp',l:'Acte sous seing privé'},{v:'authentique',l:'Acte authentique'},{v:'autre',l:'Autre'}],d.forme)}</select></div>
+    <div class="field"><label>Description du don — pour quoi ou pour qui (facultatif)</label><input id="cd_aff" value="${esc(d.affectation||'')}" placeholder="ex. Achat de matériel, déplacement au championnat AFMT, section jeunes…"></div>
+    <label class="cp-check"><input type="checkbox" id="cd_affr" ${d.affRecu?'checked':''}> Afficher cette description sur le reçu fiscal</label>
+    <div class="muted" style="font-size:12px;margin:2px 0 8px">⚠ Un don qui sert à payer la cotisation ou la licence d'une personne précise est en principe un paiement pour cette personne, et non un don : il n'ouvre pas droit au reçu fiscal. Dans ce cas, décochez la case ci-dessous et encaissez-le plutôt dans « Cotisations ».</div>
     <label class="cp-check"><input type="checkbox" id="cd_recu" ${d.recu?'checked':''} ${CP.settings.interetGeneral?'':'disabled'}> Émettre un reçu fiscal (numéroté automatiquement)</label>`,
   ()=>{
     const mt=num(v('cd_mt'));if(!(mt>0)){toast('Indiquez un montant.');return false;}
     if(!v('cd_nom').trim()){toast('Indiquez le nom du donateur.');return false;}
-    const o={date:v('cd_date')||today(),type:v('cd_type'),nom:v('cd_nom').trim(),prenom:v('cd_prenom').trim(),email:v('cd_email').trim(),adresse:v('cd_adr').trim(),cp:v('cd_cp').trim(),ville:v('cd_ville').trim(),montant:mt,nature:v('cd_nat'),description:v('cd_desc').trim(),mode:v('cd_mode'),ref:v('cd_ref').trim(),forme:v('cd_forme'),recu:!!(v('cd_recu')&&CP.settings.interetGeneral)};
+    const o={date:v('cd_date')||today(),type:v('cd_type'),nom:v('cd_nom').trim(),prenom:v('cd_prenom').trim(),email:v('cd_email').trim(),adresse:v('cd_adr').trim(),cp:v('cd_cp').trim(),ville:v('cd_ville').trim(),montant:mt,nature:v('cd_nat'),description:v('cd_desc').trim(),mode:v('cd_mode'),ref:v('cd_ref').trim(),forme:v('cd_forme'),recu:!!(v('cd_recu')&&CP.settings.interetGeneral),affectation:v('cd_aff').trim(),affRecu:!!v('cd_affr')};
     let don=d;
     if(id){Object.assign(don,o);touch(don);}else{don=touch(Object.assign({id:uid()},o));CP.dons.push(don);}
     if(don.recu&&!don.numero)don.numero=nextNum('RF','dons','numero',yearOf(don.date));
-    const libelle='Don — '+(don.nom+' '+(don.prenom||'')).trim();
+    const libelle='Don — '+(don.nom+' '+(don.prenom||'')).trim()+(don.affectation?' — '+don.affectation:'');
     if(don.nature!=='nature'){
       let e=don.ecritureId&&byId('ecritures',don.ecritureId);
       const eo={date:don.date,type:'recette',cat:'Dons',libelle,tiers:(don.nom+' '+(don.prenom||'')).trim(),mode:don.mode,ref:don.ref,montant:don.montant,link:{k:'don',id:don.id}};
@@ -2937,8 +2956,8 @@ function pBilan(b){
   <div class="toolbar"><select class="flt" onchange="CPT.setPeriod(this.value)">${sel(periods(),period)}</select>
   <div class="right"><button class="btn sm" onclick="CPT.printBilan()">🖨 Imprimer le compte de résultat (AG)</button></div></div>
   <div class="tiles" style="margin-bottom:16px">
-    <div class="tile"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(tr)}</div><div class="l">Total recettes</div></div>
-    <div class="tile"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(td)}</div><div class="l">Total dépenses</div></div>
+    <div class="tile cp-click" role="button" tabindex="0" title="Voir le détail dans le journal" onclick="CPT.tileGo('recette')"><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(tr)}</div><div class="l">Total recettes</div></div>
+    <div class="tile cp-click" role="button" tabindex="0" title="Voir le détail dans le journal" onclick="CPT.tileGo('depense')"><i class="accent" style="background:var(--no)"></i><div class="k" style="font-size:24px">${eur(td)}</div><div class="l">Total dépenses</div></div>
     <div class="tile"><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px;color:${tr-td<0?'var(--no)':'var(--deep)'}">${eur(tr-td)}</div><div class="l">${tr-td>=0?'Excédent':'Déficit'} — ${esc(periodLabel())}</div></div>
   </div>
   <div class="row">
@@ -3073,10 +3092,11 @@ function printPlan(pid){
     <div class="two" style="margin-top:8mm"><div class="box"><b>L'adhérent (ou son représentant légal)</b><br><span class="small">Date et signature :</span><div style="height:20mm"></div></div>
     <div class="box"><b>Pour l'association</b>${s.tresorier?' — '+esc(s.tresorier):''}<br><span class="small">Date et signature :</span>${s.signImg&&false?'':'<div style="height:20mm"></div>'}</div></div>`);
 }
-function printDon(id){
-  const d=byId('dons',id);if(!d)return;const s=CP.settings;
+function printDon(id){const d=byId('dons',id);if(!d)return;showPrint('Reçu fiscal '+d.numero,donHtml(d),'compact');}
+function donHtml(d){
+  const s=CP.settings;
   const art=d.type==='entreprise'?'238':'200';
-  showPrint('Reçu fiscal '+d.numero,`
+  return `
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4mm">
       <div><h1 style="font-size:14pt">Reçu au titre des dons à certains organismes d'intérêt général</h1><div class="small">Articles 200, 238 bis et 978 du code général des impôts — conforme au modèle Cerfa n° 11580*05</div></div>
       <div class="box" style="margin:0;white-space:nowrap"><b>Numéro d'ordre du reçu</b><br><span class="big">${esc(d.numero)}</span></div>
@@ -3101,9 +3121,10 @@ function printDon(id){
       <p>Le bénéficiaire certifie sur l'honneur que les dons et versements qu'il reçoit ouvrent droit à la réduction d'impôt prévue à l'article :<br>${ck(art==='200','200 du CGI')} ${ck(art==='238','238 bis du CGI')} ${ck(false,'978 du CGI')}</p>
       <p><b>Forme du don :</b><br>${ck(d.forme==='authentique','Acte authentique')} ${ck(d.forme==='ssp','Acte sous seing privé')} ${ck(d.forme==='manuel','Déclaration de don manuel')} ${ck(d.forme==='autre','Autres')}</p>
       <p><b>Nature du don :</b><br>${ck(d.nature!=='nature','Numéraire')} ${ck(false,'Titres de sociétés cotés')} ${ck(d.nature==='nature','Autres'+(d.nature==='nature'&&d.description?' : '+esc(d.description):''))}</p>
+      ${d.affectation&&d.affRecu?`<p><b>Affectation du don :</b> ${esc(d.affectation)}</p>`:''}
       ${d.nature!=='nature'?`<p style="margin-bottom:0"><b>En cas de don en numéraire, mode de versement du don :</b><br>${ck(d.mode==='Espèces','Remise d\'espèces')} ${ck(d.mode==='Chèque','Chèque')} ${ck(['Virement','Prélèvement','Carte bancaire'].includes(d.mode),'Virement, prélèvement, carte bancaire')}</p>`:''}
     </div>
-    ${sigBlock(s.signNom,s.signQualite,'Date et signature — à '+esc(s.ville)+', le '+frDate(d.date))}`,'compact');
+    ${sigBlock(s.signNom,s.signQualite,'Date et signature — à '+esc(s.ville)+', le '+frDate(d.date))}`;
 }
 function printDoc(kind,id){
   const d=byId(kind==='devis'?'devis':'factures',id);if(!d)return;const s=CP.settings;const tot=docTotal(d);
@@ -3125,14 +3146,99 @@ function printDoc(kind,id){
        ${s.iban?`<div class="box"><b>Règlement par virement</b><br>IBAN : ${esc(s.iban)}${s.bic?' · BIC : '+esc(s.bic):''}<br><span class="small">Merci d'indiquer le n° ${esc(d.numero)} en référence.</span></div>`:''}
        <p class="small">${esc(s.penalites||'')}</p>`}`);
 }
+
+/* ===================== ENVOI DU REÇU FISCAL (v2.5) =====================
+   Le PDF est fabriqué dans l'application (aucun serveur) puis :
+   - partagé (Android / Windows : Gmail, Outlook, WhatsApp…) avec le PDF joint,
+   - ou e-mail prérempli + PDF téléchargé à joindre,
+   - ou simplement téléchargé. */
+const PDF_LIBS=['https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
+function loadScript(u){return new Promise((ok,ko)=>{if(document.querySelector('script[data-cp="'+u+'"]')&&(window.html2canvas&&u.includes('html2canvas')||window.jspdf&&u.includes('jspdf')))return ok();
+  const el=document.createElement('script');el.src=u;el.dataset.cp=u;el.onload=()=>ok();el.onerror=()=>{el.remove();ko(new Error('net'));};document.head.appendChild(el);});}
+async function donPdf(d){
+  for(const u of PDF_LIBS)await loadScript(u);
+  const box=document.createElement('div');
+  box.className='cp-doc compact';
+  box.style.cssText='position:fixed;left:-12000px;top:0;width:794px;padding:50px 52px;background:#fff;color:#111;font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.3;box-sizing:border-box';
+  box.innerHTML=donHtml(d);document.body.appendChild(box);
+  await Promise.all([...box.querySelectorAll('img')].map(i=>i.complete?0:new Promise(r=>{i.onload=i.onerror=r;})));
+  try{
+    const canvas=await window.html2canvas(box,{scale:2,backgroundColor:'#ffffff',logging:false});
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+    let w=210,h=canvas.height*210/canvas.width;
+    if(h>297){w=w*297/h;h=297;}
+    pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',(210-w)/2,0,w,h);
+    pdf.setProperties({title:'Reçu fiscal '+d.numero,author:CP.settings.nom});
+    return new File([pdf.output('blob')],'Recu_fiscal_'+d.numero+'_'+(d.nom||'').replace(/[^\wÀ-ÿ-]+/g,'_')+'.pdf',{type:'application/pdf'});
+  }finally{box.remove();}
+}
+function donMessage(d){
+  const s=CP.settings;
+  return 'Bonjour'+(d.prenom?' '+d.prenom:(d.type==='entreprise'?'':' '+d.nom))+',\n\n'+
+  "Au nom de l'association "+s.nom+', merci beaucoup pour votre don de '+eur(d.montant)+' du '+frDate(d.date)+(d.affectation?' ('+d.affectation+')':'')+'.\n\n'+
+  'Vous trouverez ci-joint votre reçu fiscal n° '+d.numero+'. Conservez-le : il vous permet de déclarer ce don aux impôts et de bénéficier de la réduction d\'impôt prévue par la loi.\n\n'+
+  'Sportivement,\n'+(s.signNom?s.signNom+(s.signQualite?' — '+s.signQualite:'')+'\n':'')+s.nom+(s.email?'\n'+s.email:'')+(s.tel?'\n'+s.tel:'');
+}
+let sendFile=null;
+function sendDon(id){
+  const d=byId('dons',id);if(!d||!d.recu)return;sendFile=null;
+  const canShare=!!(navigator.share&&navigator.canShare);
+  openModal('Envoyer le reçu fiscal '+esc(d.numero),`
+    <div class="note" style="margin-bottom:10px;font-size:13px">Don de <b>${eur(d.montant)}</b> du ${frDate(d.date)} — <b>${esc(d.nom)} ${esc(d.prenom||'')}</b>${d.envoye?`<br>✉ Déjà envoyé le ${frDate(d.envoye)}`:''}</div>
+    <div class="field"><label>Adresse e-mail du donateur</label><input id="sd_mail" type="email" value="${esc(d.email||'')}" placeholder="exemple@gmail.com"></div>
+    <div class="field"><label>Message</label><textarea id="sd_msg" rows="9">${esc(donMessage(d))}</textarea></div>
+    <div id="sd_state" class="muted" style="font-size:13px;margin:6px 0 10px">⏳ Préparation du PDF du reçu…</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button class="btn ok" id="sd_share" disabled style="${canShare?'':'display:none'}" onclick="CPT.sendDo('share','${d.id}')">📤 Envoyer avec le PDF joint (Gmail, Outlook, WhatsApp…)</button>
+      <button class="btn${canShare?' o':' ok'}" id="sd_mailbtn" disabled onclick="CPT.sendDo('mail','${d.id}')">✉ Ouvrir un e-mail prérempli (le PDF est téléchargé, à joindre)</button>
+      <button class="btn o" id="sd_dl" disabled onclick="CPT.sendDo('dl','${d.id}')">⬇ Télécharger le PDF seulement</button>
+    </div>
+    ${canShare?`<p class="muted" style="font-size:12px;margin-bottom:0">Avec « Envoyer », choisissez Gmail ou Outlook : le PDF est déjà joint et l'adresse du donateur est copiée — collez-la dans « À ».</p>`:''}`,()=>{});
+  closeOnly();
+  donPdf(d).then(f=>{
+    sendFile=f;const st=document.getElementById('sd_state');if(!st)return;
+    st.innerHTML='✅ PDF prêt : <b>'+esc(f.name)+'</b>';
+    ['sd_share','sd_mailbtn','sd_dl'].forEach(i=>{const b=document.getElementById(i);if(b)b.disabled=false;});
+    if(navigator.canShare&&!navigator.canShare({files:[f]})){const b=document.getElementById('sd_share');if(b)b.style.display='none';const m=document.getElementById('sd_mailbtn');if(m)m.className='btn ok';}
+  }).catch(()=>{
+    const st=document.getElementById('sd_state');
+    if(st)st.innerHTML='⚠ Impossible de créer le PDF (connexion internet nécessaire la première fois). Vous pouvez quand même ouvrir l\'e-mail, et joindre le reçu enregistré via « 🧾 Reçu → Enregistrer en PDF ».';
+    const m=document.getElementById('sd_mailbtn');if(m)m.disabled=false;
+  });
+}
+function dlFile(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);}
+function markSent(d,via){d.envoye=today();d.envoyeVia=via;touch(d);saveCP();}
+function sendDo(how,id){
+  const d=byId('dons',id);if(!d)return;
+  const mail=(v('sd_mail')||'').trim(),msg=v('sd_msg')||donMessage(d);
+  if(mail!==(d.email||'')){d.email=mail;touch(d);saveCP();}
+  const subject='Votre reçu fiscal '+d.numero+' — '+CP.settings.nom;
+  if(how==='dl'){if(sendFile){dlFile(sendFile);toast('PDF téléchargé.');}return;}
+  if(how==='share'){
+    if(!sendFile)return;
+    if(mail&&navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(mail).catch(()=>{});
+    navigator.share({files:[sendFile],title:subject,text:msg}).then(()=>{markSent(d,'partage');closeModal();rerender();toast('Reçu envoyé ✔');})
+      .catch(e=>{if(e&&e.name!=='AbortError')toast("Le partage n'a pas fonctionné : utilisez « Ouvrir un e-mail ».");});
+    return;
+  }
+  if(how==='mail'){
+    if(!mail){toast("Indiquez l'adresse e-mail du donateur.");return;}
+    if(sendFile)dlFile(sendFile);
+    const body=msg+(sendFile?'\n\n(Reçu en pièce jointe : '+sendFile.name+')':'');
+    setTimeout(()=>{location.href='mailto:'+encodeURIComponent(mail)+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);},400);
+    markSent(d,'e-mail');closeModal();rerender();
+    toast(sendFile?'PDF téléchargé : joignez-le au message (📎) avant d\'envoyer.':'E-mail ouvert.');
+  }
+}
+
 function printRecap(){
   const s=CP.settings;const list=live('dons').filter(d=>d.recu&&yearOf(d.date)===donYear).sort((a,b)=>a.numero.localeCompare(b.numero));
   const tot=list.reduce((x,d)=>x+num(d.montant),0);
   showPrint('Récapitulatif reçus fiscaux '+donYear,`${head()}<h1>Récapitulatif des reçus fiscaux émis — ${esc(donYear)}</h1>
     <p><b>${list.length}</b> reçu(s) émis pour un montant total de <b>${eur(tot)}</b>.</p>
-    <table><thead><tr><th>N°</th><th>Date</th><th>Donateur</th><th>Nature</th><th class="r">Montant</th></tr></thead><tbody>
-    ${list.map(d=>`<tr><td>${esc(d.numero)}</td><td>${frDate(d.date)}</td><td>${esc(d.nom)} ${esc(d.prenom||'')}</td><td>${d.nature==='nature'?'En nature':'Numéraire'}</td><td class="r">${eur(d.montant)}</td></tr>`).join('')}
-    <tr><td colspan="4" class="r"><b>Total</b></td><td class="r"><b>${eur(tot)}</b></td></tr></tbody></table>
+    <table><thead><tr><th>N°</th><th>Date</th><th>Donateur</th><th>Nature</th><th>Description</th><th class="r">Montant</th></tr></thead><tbody>
+    ${list.map(d=>`<tr><td>${esc(d.numero)}</td><td>${frDate(d.date)}</td><td>${esc(d.nom)} ${esc(d.prenom||'')}</td><td>${d.nature==='nature'?'En nature':'Numéraire'}</td><td>${esc(d.affectation||'')}</td><td class="r">${eur(d.montant)}</td></tr>`).join('')}
+    <tr><td colspan="5" class="r"><b>Total</b></td><td class="r"><b>${eur(tot)}</b></td></tr></tbody></table>
     <p class="small">Document interne : à conserver avec les doubles des reçus. Il donne le nombre et le montant total des reçus délivrés dans l'année.</p>`);
 }
 function printBilan(){
@@ -3152,7 +3258,7 @@ return {
   setJSearch:q=>{jSearch=q;render();const e=document.getElementById('cpJs');if(e){e.focus();e.setSelectionRange(q.length,q.length);}},
   setCotFilter:f=>{cotFilter=f;render();},setDonYear:y=>{donYear=y;render();},
   editEcr,delEcr,pointe,csvJournal,encaisser,annulerCot,copyLate,printCot,printCotTotal,printPlan,editPlan,delPlan,regenPlan,setEch,histCot,
-  editDon,fillDonor,delDon,printDon,printRecap,
+  editDon,fillDonor,delDon,printDon,printRecap,sendDon,sendDo,tile,tileGo,
   editDoc,fillClient,setLine,addLine,rmLine,setDevSt,dupDoc,delDevis,toFacture,payFacture,unpayFacture,cancelFacture,printDoc,
   printBilan,saveSettings,loadSig,clearSig,exportJSON,importJSON,doPrint,closePrint,
   _lettres:euroLettres,_data:()=>CP,_merge:merge
@@ -3179,6 +3285,6 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
   z-index:9999;
   pointer-events:none;
   font-family:monospace;
-">v2.4 — Novembre 2026 (paiement en plusieurs fois)</div>
+">v2.5 — Décembre 2026 (envoi des reçus fiscaux)</div>
 </body>
 </html>
