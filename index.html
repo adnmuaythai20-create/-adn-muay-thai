@@ -379,7 +379,7 @@ syncDB();
   var noms_bureau=["LEBIHAN","SEBAS"];
   var modif=false;
   DB.members.forEach(function(m){
-    if(m.bureau && m.cat!=='competiteurs' && m.paid!=='none'){
+    if(m.bureau && m.paid!=='none'){ // v2.6 : tout le bureau est exonéré, compétiteurs compris
       m.paid='none';
       m.montant='';
       modif=true;
@@ -392,17 +392,17 @@ syncDB();
   const bureauDefaut=[
     {nom:"LEBIHAN",prenom:"Isabelle",ddn:"1974-04-26",cat:"",bureau:"Président(e)",coach:false,tel:"",email:"",num:"26/04/1974-IL",paid:"none",montant:"",inscrit:"2026-07-04",notes:"Présidente du club"},
     {nom:"SEBAS",prenom:"Mickaël",ddn:"1996-05-24",cat:"adultes",bureau:"Vice-Président(e)",coach:false,tel:"",email:"",num:"24/05/1996-MS",paid:"none",montant:"",inscrit:"2026-07-04",notes:"Vice-Président"},
-    {nom:"SEBAS",prenom:"Kenytra",ddn:"2005-06-17",cat:"competiteurs",bureau:"Secrétaire",coach:false,tel:"",email:"",num:"17/06/2005-KS",paid:false,montant:"200",inscrit:"2026-07-04",notes:"Secrétaire & Compétiteur"},
+    {nom:"SEBAS",prenom:"Kenytra",ddn:"2005-06-17",cat:"competiteurs",bureau:"Secrétaire",coach:false,tel:"",email:"",num:"17/06/2005-KS",paid:"none",montant:"",inscrit:"2026-07-04",notes:"Secrétaire & Compétiteur"},
     {nom:"SEBAS",prenom:"Ailysh",ddn:"2000-02-18",cat:"adultes",bureau:"Secrétaire adjoint(e)",coach:false,tel:"",email:"",num:"18/02/2000-AS",paid:"none",montant:"",inscrit:"2026-07-04",notes:"Secrétaire adjointe"},
-    {nom:"SEBAS",prenom:"Wilfrid",ddn:"1979-04-03",cat:"competiteurs",bureau:"Trésorier(ère)",coach:true,tel:"",email:"",num:"03/04/1979-WS",paid:false,montant:"200",inscrit:"2026-07-04",notes:"Trésorier & Coach & Compétiteur"}
+    {nom:"SEBAS",prenom:"Wilfrid",ddn:"1979-04-03",cat:"competiteurs",bureau:"Trésorier(ère)",coach:true,tel:"",email:"",num:"03/04/1979-WS",paid:"none",montant:"",inscrit:"2026-07-04",notes:"Trésorier & Coach & Compétiteur"}
   ];
   let modif=false;
   bureauDefaut.forEach(b=>{
     const existe=DB.members.find(m=>m.nom===b.nom&&m.prenom===b.prenom);
-    if(!existe){DB.members.push({...b,id:uid(),paid:b.cat!=='competiteurs'?'none':false});modif=true;}
+    if(!existe){DB.members.push({...b,id:uid(),paid:'none'});modif=true;}
     else if(!existe.bureau&&b.bureau){existe.bureau=b.bureau;modif=true;}
     else if(b.coach&&!existe.coach){existe.coach=true;modif=true;}
-    if(existe&&existe.bureau&&existe.cat!=='competiteurs'&&existe.paid!=='none'){existe.paid='none';modif=true;}
+    if(existe&&existe.bureau&&existe.paid!=='none'){existe.paid='none';modif=true;}
   });
   if(modif)save();
 })();
@@ -2116,7 +2116,7 @@ function startSync(user){
           // Corriger cotisation bureau
           var modifPaid=false;
           DB.members.forEach(function(m){
-            if(m.bureau&&m.cat!=='competiteurs'&&m.paid!=='none'){
+            if(m.bureau&&m.paid!=='none'){
               m.paid='none';m.montant='';modifPaid=true;
             }
           });
@@ -2468,7 +2468,7 @@ function pJournal(b){
     ${list.map(e=>`<tr>
       <td style="white-space:nowrap">${frDate(e.date)}</td>
       <td class="cp-hide-m"><span class="cp-badge ${e.type==='recette'?'ok':'no'}">${esc(e.cat||'—')}</span></td>
-      <td><span class="cp-show-m cp-badge ${e.type==='recette'?'ok':'no'}" style="margin-bottom:3px">${esc(e.cat||'—')}</span>${esc(e.libelle)}${e.tiers?`<div class="muted" style="font-size:12px">${esc(e.tiers)}</div>`:''}${e.link?`<div class="muted" style="font-size:11.5px">🔗 ${({cot:'Cotisation',don:'Don',fac:'Facture'})[e.link.k]||''}</div>`:''}</td>
+      <td><span class="cp-show-m cp-badge ${e.type==='recette'?'ok':'no'}" style="margin-bottom:3px">${esc(e.cat||'—')}</span>${esc(e.libelle)}${e.tiers?`<div class="muted" style="font-size:12px">${esc(e.tiers)}</div>`:''}${e.link?`<div class="muted" style="font-size:11.5px">🔗 ${({cot:'Cotisation',don:'Don',fac:'Facture',lic:'Licence payée par le club'})[e.link.k]||''}</div>`:''}</td>
       <td class="cp-hide-m">${esc(e.mode||'')}${e.ref?` <span class="muted">n° ${esc(e.ref)}</span>`:''}</td>
       <td class="cp-amt ${e.type==='recette'?'cp-in':'cp-out'}">${e.type==='recette'?'+':'−'} ${eur(e.montant)}</td>
       <td><input type="checkbox" style="width:auto" ${e.pointe?'checked':''} onchange="CPT.pointe('${e.id}',this.checked)" title="Pointé avec le relevé"></td>
@@ -2478,7 +2478,7 @@ function pJournal(b){
 }
 function editEcr(id,type){
   const e=id?byId('ecritures',id):{date:today(),type:type||'recette',cat:'',libelle:'',tiers:'',mode:'Chèque',ref:'',montant:'',notes:''};
-  if(id&&e.link){toast("Écriture liée : modifiez-la depuis l'onglet "+({cot:'Cotisations',don:'Dons & reçus',fac:'Devis & factures'})[e.link.k]+'.');return;}
+  if(id&&e.link){toast("Écriture liée : modifiez-la depuis l'onglet "+({cot:'Cotisations',don:'Dons & reçus',fac:'Devis & factures',lic:'Cotisations'})[e.link.k]+'.');return;}
   const cats=e.type==='recette'?CAT_REC:CAT_DEP;
   openModal((id?'Modifier':'Nouvelle')+(e.type==='recette'?' recette':' dépense'),`
     <div class="grid2">
@@ -2560,7 +2560,7 @@ function pCotis(b){
   else if(cotFilter==='none')list=rows.filter(r=>r.s.st==='none');
   const ord={wait:1,part:0,okx:2,ok:2,none:3};
   list.sort((a,b)=>(b.s.late.length?1:0)-(a.s.late.length?1:0)||ord[a.s.st]-ord[b.s.st]||(a.mb.nom||'').localeCompare(b.mb.nom||''));
-  const badge=s=>s.st==='none'?'<span class="cp-badge grey">Sans cotisation</span>'
+  const badge=(s,mb)=>s.st==='none'?`<span class="cp-badge grey">${mb&&mb.bureau?'Bureau — sans cotisation':'Sans cotisation'}</span>${licLine(mb,season)}`
     :s.st==='ok'||s.st==='okx'?'<span class="cp-badge ok">✔ Réglée</span>'
     :s.st==='part'?`<span class="cp-badge wait">⏳ Partiel</span><div style="font-size:11.5px;margin-top:2px">${eur(s.paid)} / ${eur(s.due)} · <b>reste ${eur(s.reste)}</b></div>`
     :'<span class="cp-badge no">✘ En attente</span>';
@@ -2585,9 +2585,9 @@ function pCotis(b){
       <td><b>${esc(mb.nom)}</b> ${esc(mb.prenom)}${mb.bureau?`<div class="muted" style="font-size:11.5px">${esc(mb.bureau)}</div>`:''}</td>
       <td class="cp-hide-m">${mb.cat?`<span class="tag ${catOf(mb.cat).cls}">${esc(catOf(mb.cat).lab)}</span>`:'—'}</td>
       <td class="cp-amt">${s.st==='none'?'—':eur(s.due)}</td>
-      <td>${badge(s)}${s.late.length?`<div style="font-size:11.5px;color:var(--no);font-weight:700;margin-top:2px">⚠ ${s.late.length} échéance(s) en retard</div>`:''}${planTxt(s)}</td>
+      <td>${badge(s,mb)}${s.late.length?`<div style="font-size:11.5px;color:var(--no);font-weight:700;margin-top:2px">⚠ ${s.late.length} échéance(s) en retard</div>`:''}${planTxt(s)}</td>
       <td class="cp-hide-m" style="font-size:12.5px">${s.vers.length?`${s.vers.length>1?s.vers.length+' versements · dernier ':''}${frDate(last.date)} · ${esc(last.mode)}${last.cheque?' n° '+esc(last.cheque):''}`:(s.st==='okx'?'<span class="muted">Détail non saisi</span>':'')}</td>
-      <td class="cp-act">${s.st==='wait'||s.st==='part'?`<button class="btn ok sm" onclick="CPT.encaisser('${mb.id}')">💶 Encaisser</button><button class="btn o sm" onclick="CPT.editPlan('${mb.id}')">📅 ${s.plan?'Échéancier':'Plusieurs fois'}</button>`:''}
+      <td class="cp-act">${s.st==='none'?licBtn(mb,season):''}${s.st==='wait'||s.st==='part'?`<button class="btn ok sm" onclick="CPT.encaisser('${mb.id}')">💶 Encaisser</button><button class="btn o sm" onclick="CPT.editPlan('${mb.id}')">📅 ${s.plan?'Échéancier':'Plusieurs fois'}</button>`:''}
         ${s.st==='okx'?`<button class="btn o sm" onclick="CPT.encaisser('${mb.id}')">Compléter</button>`:''}
         ${s.vers.length||s.plan?`<button class="iconbtn" title="Versements et reçus" onclick="CPT.histCot('${mb.id}')">📜</button>`:''}</td>
     </tr>`;}).join('')}</tbody></table></div>`:`<div class="empty"><b>Aucun adhérent sur cette saison.</b></div>`}
@@ -2641,6 +2641,33 @@ function annulerCot(cid){
     rerender();toast('Versement annulé.');
   });
 }
+
+/* ----- Licence payée par le club (membres du bureau / sans cotisation) — v2.6 ----- */
+function licOf(mid,season){return live('ecritures').find(e=>e.link&&e.link.k==='lic'&&e.link.id===mid&&e.link.season===season);}
+function licLine(mb,season){const e=mb&&licOf(mb.id,season);return e?`<div style="font-size:11.5px;margin-top:2px;color:var(--deep)">🪪 Licence payée par le club : ${eur(e.montant)} le ${frDate(e.date)}</div>`:'';}
+function licBtn(mb,season){const e=licOf(mb.id,season);
+  return e?`<button class="iconbtn" title="Annuler cette dépense de licence" onclick="CPT.licDel('${e.id}')">↩️</button>`
+          :`<button class="btn o sm" onclick="CPT.licPay('${mb.id}')">🪪 Licence payée par le club</button>`;}
+function licPay(mid){
+  const mb=DB.members.find(x=>x.id===mid);if(!mb)return;const season=ROOT.current;
+  openModal('Licence payée par le club — '+esc(memberName(mb)),`
+    <div class="note" style="margin-bottom:10px;font-size:13px">${mb.bureau?esc(mb.bureau)+' — ':''}pas de cotisation. La licence imposée par la ligue est payée avec les fonds du club : elle est enregistrée comme une <b>dépense</b> (catégorie « Licences & assurance fédération »).</div>
+    <div class="grid2">
+      <div class="field"><label>Date du paiement</label><input type="date" id="lp_date" value="${today()}"></div>
+      <div class="field"><label>Montant de la licence (€)</label><input id="lp_mt" inputmode="decimal" placeholder="ex. 45,00"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Payée à</label><input id="lp_tiers" value="Ligue / Fédération" ></div>
+      <div class="field"><label>Mode de paiement</label><select id="lp_mode">${sel(MODES,'Virement')}</select></div>
+    </div>
+    <div class="field"><label>N° chèque / référence (facultatif)</label><input id="lp_ref"></div>`,
+  ()=>{
+    const mt=num(v('lp_mt'));if(!(mt>0)){toast('Indiquez le montant de la licence.');return false;}
+    addEcriture({date:v('lp_date')||today(),type:'depense',cat:'Licences & assurance fédération',libelle:'Licence '+season+' — '+memberName(mb)+(mb.bureau?' ('+mb.bureau+')':''),tiers:v('lp_tiers').trim(),mode:v('lp_mode'),ref:v('lp_ref').trim(),montant:mt,link:{k:'lic',id:mb.id,season}});
+    saveCP();toast('Licence enregistrée en dépense du club.');setTimeout(rerender,0);
+  });
+}
+function licDel(eid){const e=byId('ecritures',eid);if(!e)return;confirmBox('Annuler cette dépense de licence ?',esc(e.libelle)+' — '+eur(e.montant),()=>{delRec('ecritures',eid);saveCP();rerender();toast('Dépense de licence annulée.');});}
 /* ----- échéancier (2×, 3×, mensuel…) ----- */
 let planDraft=null;
 function splitPlan(total,n,first,mode){
@@ -3258,7 +3285,7 @@ return {
   setJSearch:q=>{jSearch=q;render();const e=document.getElementById('cpJs');if(e){e.focus();e.setSelectionRange(q.length,q.length);}},
   setCotFilter:f=>{cotFilter=f;render();},setDonYear:y=>{donYear=y;render();},
   editEcr,delEcr,pointe,csvJournal,encaisser,annulerCot,copyLate,printCot,printCotTotal,printPlan,editPlan,delPlan,regenPlan,setEch,histCot,
-  editDon,fillDonor,delDon,printDon,printRecap,sendDon,sendDo,tile,tileGo,
+  editDon,fillDonor,delDon,printDon,printRecap,sendDon,sendDo,tile,tileGo,licPay,licDel,
   editDoc,fillClient,setLine,addLine,rmLine,setDevSt,dupDoc,delDevis,toFacture,payFacture,unpayFacture,cancelFacture,printDoc,
   printBilan,saveSettings,loadSig,clearSig,exportJSON,importJSON,doPrint,closePrint,
   _lettres:euroLettres,_data:()=>CP,_merge:merge
@@ -3285,6 +3312,6 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
   z-index:9999;
   pointer-events:none;
   font-family:monospace;
-">v2.5 — Décembre 2026 (envoi des reçus fiscaux)</div>
+">v2.6 — Décembre 2026 (bureau exonéré + licences club)</div>
 </body>
 </html>
