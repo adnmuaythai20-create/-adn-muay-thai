@@ -1470,6 +1470,43 @@ function genererPDF(m){
 window.genererPDF = genererPDF;
 window.construireMembre = construireMembre;
 
+/* ── DÉPÔT FIREBASE SÉCURISÉ (v2.7) ───────────────────────────────
+   Envoi direct par l'API web de Firebase (sans dépendre du module Firebase),
+   lancé AVANT l'e-mail, et avec « keepalive » : il se termine même si la
+   personne ferme la page ou si le téléchargement du PDF l'interrompt. */
+function deposerInscription(membre){
+  try{
+    var FB_KEY_DEPOT = "AIzaSyBwzvspZnZAVU1hShU440HnEX088JlswpM";
+    var FB_DB = 'projects/adn-muay-thai/databases/(default)/documents';
+    var versFirestore = function(x){
+      if(x===null||x===undefined) return {nullValue:null};
+      if(typeof x==='boolean') return {booleanValue:x};
+      if(typeof x==='number') return Number.isInteger(x)?{integerValue:String(x)}:{doubleValue:x};
+      if(Array.isArray(x)) return {arrayValue:{values:x.map(versFirestore)}};
+      if(typeof x==='object'){ var f={}; for(var k in x){ if(x.hasOwnProperty(k)) f[k]=versFirestore(x[k]); } return {mapValue:{fields:f}}; }
+      return {stringValue:String(x)};
+    };
+    var propre = JSON.parse(JSON.stringify(membre));
+    if(propre.signature && String(propre.signature).length>2000) delete propre.signature; // image trop lourde : gardée dans l'e-mail
+    var champs = {};
+    for(var cle in propre){ if(propre.hasOwnProperty(cle)) champs[cle]=versFirestore(propre[cle]); }
+    var idDepot = 'adu_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+    return fetch('https://firestore.googleapis.com/v1/' + FB_DB + ':commit?key=' + FB_KEY_DEPOT, {
+      method:'POST', keepalive:true, headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({writes:[{
+        update:{name: FB_DB + '/inscriptions/' + idDepot, fields: champs},
+        updateTransforms:[{fieldPath:'_recu', setToServerValue:'REQUEST_TIME'}],
+        currentDocument:{exists:false}
+      }]})
+    }).then(function(r){ if(!r.ok) console.warn('Dépôt Firebase refusé :', r.status); return r.ok; })
+      .catch(function(e){ console.warn('Dépôt Firebase non effectué :', e); return false; });
+  }catch(e){ console.warn('Dépôt Firebase :', e); return Promise.resolve(false); }
+}
+window.deposerInscription = deposerInscription;
+
+
+  // ── DÉPÔT DANS L'APPLICATION DU CLUB (v2.7) : lancé en premier ──
+  deposerInscription(membre); // une demande en double est fusionnée par l'application (même nom et prénom)
 
   // ── ENVOI FORMSPREE ─────────────────────────────────────────────
   var payload = {
@@ -1493,16 +1530,6 @@ window.construireMembre = construireMembre;
     if(resp.ok){
       // Générer PDF
       try { genererPDF(membre); } catch(e){ console.warn('PDF non généré:', e); }
-      // Dépôt dans la « boîte aux lettres » Firebase (v2.3 — sécurisé) :
-      // le formulaire AJOUTE la demande sans pouvoir lire ni modifier la liste des adhérents.
-      // L'application du club la récupère ensuite automatiquement.
-      try {
-        if(db){
-          var depot = JSON.parse(JSON.stringify(membre)); // retire les valeurs vides non acceptées par Firebase
-          depot._recu = firebase.firestore.FieldValue.serverTimestamp();
-          db.collection('inscriptions').add(depot).catch(function(e){ console.warn('Dépôt Firebase non effectué :', e); });
-        }
-      } catch(e){}
       document.getElementById('screen-form').style.display='none';
       // Sauvegarder le N° AVANT de cacher le formulaire
       var numVal = document.getElementById('num-adherent') ? document.getElementById('num-adherent').value : '';

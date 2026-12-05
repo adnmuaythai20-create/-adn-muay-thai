@@ -797,22 +797,10 @@ async function envoyerDossier(){
     if(resp.ok){
       // Générer PDF
       try { genererPDFEnfant(d); } catch(e){ console.warn('PDF non généré:', e); }
-      // Firebase optionnel
+      // Firebase (v2.7 — sécurisé) : l'inscription est déposée dans la « boîte aux lettres »
+      // (collection « inscriptions »). Le formulaire ne lit plus et ne réécrit plus la liste
+      // des adhérents ; l'application du club récupère la demande automatiquement.
       try{
-        // Lire le root actuel
-        const rGet = await fetch(`${FB_URL}?key=${FB_KEY}`);
-        let root = {version:2, current:'2026/2027', seasons:{'2026/2027':{members:[],sessions:[],events:[]}}};
-        if(rGet.ok){
-          const j = await rGet.json();
-          if(j.fields && j.fields.root && j.fields.root.stringValue){
-            try{ root = JSON.parse(j.fields.root.stringValue); }catch(e){}
-          }
-        }
-        // S'assurer que la structure existe
-        if(!root.seasons) root.seasons = {};
-        if(!root.seasons['2026/2027']) root.seasons['2026/2027'] = {members:[],sessions:[],events:[]};
-        if(!root.seasons['2026/2027'].members) root.seasons['2026/2027'].members = [];
-        // Ajouter le membre enfant
         try{ genererNumAdherent(); }catch(e){}
         // Catégorie appli : "Enfant (8-11)" et "Ado (12-17)" -> "jeunes"
         var mapCatApp = {'Enfant (8–11 ans)':'jeunes','Ado (12–17 ans)':'jeunes'};
@@ -831,18 +819,28 @@ async function envoyerDossier(){
           inscrit: new Date().toISOString().split('T')[0],
           source: 'espace_enfant'
         };
-        const existe = root.seasons['2026/2027'].members.find(function(x){ return x.nom===membreEnfant.nom && x.prenom===membreEnfant.prenom; });
-        if(existe){ Object.assign(existe, membreEnfant); }
-        else { root.seasons['2026/2027'].members.push(membreEnfant); }
-        // Écrire dans Firebase avec la bonne structure
-        await fetch(`${FB_URL}?key=${FB_KEY}&updateMask.fieldPaths=root&updateMask.fieldPaths=_at&updateMask.fieldPaths=_by`,{
-          method:'PATCH', headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({fields:{
-            root:{stringValue: JSON.stringify(root)},
-            _at:{stringValue: new Date().toISOString()},
-            _by:{stringValue: 'espace_enfant'}
-          }})
+        const FB_DB = 'projects/adn-muay-thai/databases/(default)/documents';
+        const versFirestore = function(x){
+          if(x===null||x===undefined) return {nullValue:null};
+          if(typeof x==='boolean') return {booleanValue:x};
+          if(typeof x==='number') return Number.isInteger(x)?{integerValue:String(x)}:{doubleValue:x};
+          if(Array.isArray(x)) return {arrayValue:{values:x.map(versFirestore)}};
+          if(typeof x==='object'){ var f={}; for(var k in x){ if(x.hasOwnProperty(k)) f[k]=versFirestore(x[k]); } return {mapValue:{fields:f}}; }
+          return {stringValue:String(x)};
+        };
+        const propre = JSON.parse(JSON.stringify(membreEnfant)); // retire les valeurs vides
+        const champs = {};
+        for(var cle in propre){ if(propre.hasOwnProperty(cle)) champs[cle]=versFirestore(propre[cle]); }
+        const idDepot = 'enf_' + Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+        const rDepot = await fetch('https://firestore.googleapis.com/v1/' + FB_DB + ':commit?key=' + FB_KEY, {
+          method:'POST', keepalive:true, headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({writes:[{
+            update:{name: FB_DB + '/inscriptions/' + idDepot, fields: champs},
+            updateTransforms:[{fieldPath:'_recu', setToServerValue:'REQUEST_TIME'}],
+            currentDocument:{exists:false}
+          }]})
         });
+        if(!rDepot.ok) console.warn('Dépôt Firebase refusé :', rDepot.status);
       }catch(e){ console.warn('Firebase sync:', e); }
       document.getElementById('succes-nom').textContent=d.prenom+' '+d.nom;
       var numValEnf = document.getElementById('num-adherent') ? document.getElementById('num-adherent').value : '';

@@ -2147,34 +2147,52 @@ function pushCloud(force){
       .then(function(){setSyncStatus('sync');}).catch(function(){setSyncStatus('off');});
   }, force?0:800);
 }
-/* ===================== BOÎTE AUX LETTRES DES INSCRIPTIONS (v2.3) =====================
-   Le formulaire en ligne dépose chaque demande dans la collection « inscriptions ».
-   L'application l'ajoute aux adhérents de la saison la plus récente, l'enregistre dans
-   Firebase, puis vide la boîte (seulement une fois l'enregistrement confirmé).
+/* ===================== BOÎTE AUX LETTRES DES INSCRIPTIONS (v2.7) =====================
+   Les formulaires en ligne déposent chaque demande dans la collection « inscriptions ».
+   L'application l'ajoute aux adhérents de la saison la plus récente et l'enregistre.
+   Filet de sécurité (v2.7) : la demande reste 30 jours dans la boîte. Chaque demande
+   importée est notée dans ROOT.inboxSeen. Si un autre appareil (resté hors ligne avec
+   une ancienne copie) écrase la liste des adhérents, la demande est réimportée toute seule.
+   Une fiche supprimée volontairement n'est pas réimportée.
    En mode test : la boîte est lue mais jamais vidée. */
-let inboxUnsub=null, inboxBusy=false, inboxDenied=false;
+let inboxUnsub=null, inboxBusy=false, inboxDenied=false, inboxLast=null;
+const INBOX_KEEP_DAYS=30;
 function inboxStart(){
-  if(inboxUnsub||inboxDenied||!DBF)return;
+  if(inboxDenied||!DBF)return;
+  if(inboxUnsub){ if(inboxLast&&inboxLast.length)inboxImport(inboxLast); return; } // re-vérifie après chaque mise à jour des adhérents
   try{
     inboxUnsub=DBF.collection('inscriptions').onSnapshot(function(qs){
+      inboxLast=qs.docs;
       if(!qs.empty)inboxImport(qs.docs);
     },function(){inboxUnsub=null;inboxDenied=true;});
   }catch(e){}
 }
-function inboxStop(){if(inboxUnsub){inboxUnsub();inboxUnsub=null;}}
+function inboxStop(){if(inboxUnsub){inboxUnsub();inboxUnsub=null;}inboxLast=null;}
 function inboxKey(x){return (x.nom||'').trim().toLowerCase()+'|'+(x.prenom||'').trim().toLowerCase();}
+function inboxAgeDays(m,seenDate){
+  let t=null;
+  try{ if(m._recu&&m._recu.toDate)t=m._recu.toDate().getTime(); }catch(e){}
+  if(!t&&seenDate)t=new Date(seenDate+'T12:00:00').getTime();
+  return t?(Date.now()-t)/86400000:0;
+}
 function inboxImport(docs){
   if(inboxBusy||!CLOUD_DOC||!firebase.auth().currentUser)return;
   const seasons=Object.keys(ROOT.seasons).sort();
   const target=seasons[seasons.length-1];
   const S=ROOT.seasons[target];if(!S)return;
   if(!Array.isArray(S.members))S.members=[];
+  if(!ROOT.inboxSeen||typeof ROOT.inboxSeen!=='object')ROOT.inboxSeen={};
+  const seen=ROOT.inboxSeen;
   const toDelete=[],noms=[];
   docs.forEach(function(doc){
     const m=doc.data()||{};
-    toDelete.push(doc.ref);
-    if(!(m.nom||'').trim()&&!(m.prenom||'').trim())return;          // dépôt vide : ignoré
-    if(S.members.some(function(x){return x.inscriptionId===doc.id;}))return; // déjà importé
+    const already=seen[doc.id]||Object.values(ROOT.seasons).some(function(Z){return (Z.members||[]).some(function(x){return x.inscriptionId===doc.id;});});
+    if(already){
+      if(!seen[doc.id])seen[doc.id]=today();
+      if(inboxAgeDays(m,seen[doc.id])>INBOX_KEEP_DAYS)toDelete.push(doc.ref);  // vieille demande déjà traitée : on la retire
+      return;
+    }
+    if(!(m.nom||'').trim()&&!(m.prenom||'').trim()){toDelete.push(doc.ref);return;} // dépôt vide : retiré
     const fiche={};
     Object.keys(m).forEach(function(k){if(k!=='_recu'&&k!=='id')fiche[k]=m[k];});
     fiche.inscriptionId=doc.id;
@@ -2186,25 +2204,25 @@ function inboxImport(docs){
     }else{
       S.members.push(Object.assign({id:uid(),paid:false,montant:'200',inscrit:today(),notes:''},fiche));
     }
+    seen[doc.id]=today();
     noms.push(((fiche.prenom||'')+' '+(fiche.nom||'')).trim());
   });
-  if(!toDelete.length)return;
-  if(!noms.length){                             // rien de nouveau : on vide seulement la boîte
-    if(!ADN_TEST){inboxBusy=true;Promise.all(toDelete.map(function(r){return r.delete();})).then(function(){inboxBusy=false;},function(){inboxBusy=false;});}
+  // on oublie les traces de plus de 120 jours
+  Object.keys(seen).forEach(function(k){ if(inboxAgeDays({},seen[k])>120)delete seen[k]; });
+  const purge=function(){ if(ADN_TEST||!toDelete.length)return Promise.resolve(); return Promise.all(toDelete.map(function(r){return r.delete();})); };
+  if(!noms.length){
+    if(toDelete.length&&!ADN_TEST){inboxBusy=true;purge().then(function(){inboxBusy=false;},function(){inboxBusy=false;});}
     return;
   }
   inboxBusy=true;
   if(ROOT.seasons[ROOT.current])syncDB();
   try{localStorage.setItem(KEY,JSON.stringify(ROOT));}catch(e){}
-  if(noms.length){toast('📋 Nouvelle inscription : '+noms.join(', ')+' (saison '+target+')');if(!document.querySelector('#modalRoot .overlay'))render();}
+  toast('📋 Nouvelle inscription : '+noms.join(', ')+' (saison '+target+')');
+  if(!document.querySelector('#modalRoot .overlay'))render();
   clearTimeout(pushT);
   myToken=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   CLOUD_DOC.set({root:JSON.stringify(ROOT),_token:myToken,_by:(firebase.auth().currentUser||{}).email||'',_at:firebase.firestore.FieldValue.serverTimestamp()})
-    .then(function(){
-      setSyncStatus('sync');
-      if(ADN_TEST)return;                       // mode test : on ne vide jamais la vraie boîte
-      return Promise.all(toDelete.map(function(r){return r.delete();}));
-    })
+    .then(function(){ setSyncStatus('sync'); return purge(); })
     .then(function(){inboxBusy=false;},function(){inboxBusy=false;setSyncStatus('off');});
 }
 const _saveLocal=save;
@@ -3312,6 +3330,6 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
   z-index:9999;
   pointer-events:none;
   font-family:monospace;
-">v2.6 — Décembre 2026 (bureau exonéré + licences club)</div>
+">v2.7 — Décembre 2026 (inscriptions sécurisées)</div>
 </body>
 </html>
