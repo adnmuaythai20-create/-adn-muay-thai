@@ -477,8 +477,9 @@ const QUESTIONS_SANTE = [
   "Ressent-il une douleur ou gêne persistante au niveau des articulations (genoux, chevilles, coudes) ou du dos ?"
 ];
 
-(function(){
+function remplirQuestionnaireSante(){ // v2.8 : lancé une fois la page chargée (avant, le tableau restait vide)
   const tbody = document.getElementById('tbody-sante');
+  if(!tbody || tbody.children.length) return;
   QUESTIONS_SANTE.forEach((q,i) => {
     const n = i+1;
     tbody.innerHTML += `
@@ -488,7 +489,8 @@ const QUESTIONS_SANTE = [
         <td><label class="oui-non non"><input type="radio" name="sq${n}" value="NON" checked> NON</label></td>
       </tr>`;
   });
-})();
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', remplirQuestionnaireSante); else remplirQuestionnaireSante();
 
 /* ============================================================
    CODE D'ACCÈS
@@ -581,7 +583,9 @@ function validerOnglet1(){
 }
 
 /* Validation onglet 3 — Parents & Enfant */
+function estAdo(){ var r=document.querySelector('input[name="cat-age"]:checked'); return !!(r && /^Ado/.test(r.value)); }
 function validerOnglet2(){
+  if(estAdo()) return true; // v2.8 : l'onglet « Parents & Enfant » est facultatif pour les ados (12–17 ans)
   var erreurs = [];
   var sig3 = document.getElementById('s3-signature');
   if(!sig3 || !sig3.value.trim())
@@ -762,6 +766,7 @@ window.getData = getData;
    ============================================================ */
 async function envoyerDossier(){
   const d=getData();
+  try{ Object.assign(d, planInfos()); }catch(e){}
   if(!d.nom||!d.prenom){
     alert('⚠️ Le nom et prénom de l\'enfant sont obligatoires (Onglet 1, section 5).');
     allerOnglet(0);return;
@@ -819,6 +824,7 @@ async function envoyerDossier(){
           inscrit: new Date().toISOString().split('T')[0],
           source: 'espace_enfant'
         };
+        try{ Object.assign(membreEnfant, planInfos()); }catch(e){}
         const FB_DB = 'projects/adn-muay-thai/databases/(default)/documents';
         const versFirestore = function(x){
           if(x===null||x===undefined) return {nullValue:null};
@@ -1160,6 +1166,19 @@ function envoyerMailClubEnfant(){
           <label class="radio-opt"><input type="radio" name="paiement" value="Prélèvement SEPA"> Par prélèvement automatique SEPA</label>
         </div>
       </div>
+
+    <!-- v2.8 : paiement en plusieurs fois -->
+    <div class="champ" style="margin-top:12px"><label>Paiement de la cotisation <span class="req">*</span></label>
+      <select id="plan-nb" onchange="majPlanForm()"><option value="1">En 1 fois — 200 €</option><option value="2">En 2 fois — 2 × 100 €</option><option value="3">En 3 fois — 3 × 66,67 €</option><option value="4">En 4 mensualités — 4 × 50 €</option><option value="5">En 5 mensualités — 5 × 40 €</option><option value="6">En 6 mensualités — 6 × 33,33 € environ</option><option value="8">En 8 mensualités — 8 × 25 €</option><option value="10">En 10 mensualités — 10 × 20 €</option></select>
+    </div>
+    <div id="plan-detail" style="display:none">
+      <div class="g2">
+        <div class="champ"><label>Jour du paiement</label><select id="plan-jour" onchange="majPlanForm()"></select></div>
+        <div class="champ"><label>Premier paiement</label><select id="plan-debut" onchange="majPlanForm()"></select></div>
+      </div>
+      <div id="plan-resume" class="alerte or" style="margin-top:8px"></div>
+      <p style="font-size:12px;color:#666;margin-top:6px">Le club vérifie chaque paiement sur son compte (2 à 3 jours de traitement bancaire). En cas de retard, le trésorier vous contactera.</p>
+    </div>
       <div class="alerte or" style="margin-top:14px">
         💶 Paiement en espèces : à déposer directement au <strong>Crédit Agricole le plus proche</strong> sur le compte du club. Un RIB vous sera fourni sur demande.
       </div>
@@ -1335,7 +1354,8 @@ function envoyerMailClubEnfant(){
 
     <div class="nav-bas">
       <button class="btn-nav" onclick="(function(){var s=document.querySelectorAll('.section'),o=document.querySelectorAll('.onglet');for(var x=0;x<s.length;x++)s[x].style.cssText=x===0?'display:block!important':'display:none!important';for(var y=0;y<o.length;y++)o[y].classList.toggle('actif',y===0);window.scrollTo({top:0,behavior:'smooth'});})()">← Retour</button>
-      <button class="btn-nav primaire" onclick="if(validerOnglet1()){allerOnglet(2);}">Suivant : Parents &amp; Enfant →</button>
+      <button class="btn-nav primaire" onclick="if(validerOnglet1()){allerOnglet(2);}"><span id="lbl-suivant-3">Suivant : Parents &amp; Enfant →</span></button>
+      <button class="btn-nav primaire" id="btn-ado-direct" style="display:none;background:#1f9d55" onclick="validerAdoDirect()">✅ Valider l'inscription</button>
     </div>
   </div>
 
@@ -1351,6 +1371,7 @@ function envoyerMailClubEnfant(){
 
     <div class="carte">
       <div class="carte-titre">👤 1 — Identification (rempli automatiquement)</div>
+      <div id="note-ado" class="alerte vert" style="display:none;margin:0 0 12px">ℹ️ Pour les <b>ados (12–17 ans)</b>, cet onglet est <b>facultatif</b> : vous pouvez le compléter ou valider directement l'inscription.</div>
       <div class="g3">
         <div class="champ">
           <label>Nom de l'enfant</label>
@@ -1644,6 +1665,80 @@ document.addEventListener('DOMContentLoaded', function(){
     if(o1) o1.style.opacity='1';
   });
 });
+</script>
+
+<script>
+/* ── PAIEMENT EN PLUSIEURS FOIS (v2.8) ─────────────────────────────
+   L'adhérent choisit le nombre de paiements, le jour du mois et le mois du
+   premier paiement. L'application du club prépare l'échéancier, que le
+   trésorier valide ; chaque paiement est vérifié sur le compte du club. */
+var PLAN_TOTAL = 200;
+function initPlanForm(){
+  var j=document.getElementById('plan-jour'), d=document.getElementById('plan-debut');
+  if(!j||!d||d.options.length) return;
+  for(var i=1;i<=28;i++){ var o=document.createElement('option'); o.value=String(i); o.textContent='Le '+i+(i===1?'er':'')+' de chaque mois'; if(i===10)o.selected=true; j.appendChild(o); }
+  var now=new Date();
+  for(var k=0;k<6;k++){
+    var m=new Date(now.getFullYear(), now.getMonth()+k, 1, 12);
+    var v=m.getFullYear()+'-'+String(m.getMonth()+1).padStart(2,'0');
+    var lab=m.toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+    var o2=document.createElement('option'); o2.value=v; o2.textContent=lab.charAt(0).toUpperCase()+lab.slice(1); if(k===(now.getDate()>20?1:0))o2.selected=true; d.appendChild(o2);
+  }
+  majPlanForm();
+}
+function planMontants(nb){
+  var c=Math.round(PLAN_TOTAL*100), base=Math.floor(c/nb), reste=c-base*nb, out=[];
+  for(var i=0;i<nb;i++) out.push((base+(i<reste?1:0))/100);
+  return out;
+}
+function euroFR(x){ return x.toFixed(2).replace('.',',')+' €'; }
+function planInfos(){
+  var sel=document.getElementById('plan-nb'); var nb=sel?parseInt(sel.value,10)||1:1;
+  if(nb<=1) return {plan_nb:'1', plan_texte:'En 1 fois'};
+  var jour=document.getElementById('plan-jour').value, debut=document.getElementById('plan-debut').value;
+  var mois=new Date(debut+'-01T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  return {plan_nb:String(nb), plan_jour:String(jour), plan_debut:debut,
+          plan_texte:'En '+nb+' fois ('+planMontants(nb).map(euroFR).join(' + ')+'), le '+jour+' de chaque mois à partir de '+mois};
+}
+function majPlanForm(){
+  var sel=document.getElementById('plan-nb'); if(!sel) return;
+  var nb=parseInt(sel.value,10)||1;
+  var box=document.getElementById('plan-detail'); if(box) box.style.display = nb>1 ? 'block' : 'none';
+  var r=document.getElementById('plan-resume');
+  if(r && nb>1){
+    var jour=parseInt(document.getElementById('plan-jour').value,10)||10, debut=document.getElementById('plan-debut').value;
+    var p=debut.split('-'), y=parseInt(p[0],10), m=parseInt(p[1],10)-1, mts=planMontants(nb), lignes=[];
+    for(var i=0;i<nb;i++){ var dt=new Date(y, m+i, jour, 12); lignes.push(dt.toLocaleDateString('fr-FR')+' : '+euroFR(mts[i])); }
+    r.innerHTML='📅 <b>Vos '+nb+' paiements :</b><br>'+lignes.join('<br>');
+  }
+}
+document.addEventListener('DOMContentLoaded', initPlanForm);
+if(document.readyState!=='loading') initPlanForm();
+window.planInfos=planInfos; window.majPlanForm=majPlanForm;
+</script>
+
+<script>
+/* v2.8 : pour les ados (12–17 ans), l'onglet 3 « Parents & Enfant » est facultatif.
+   La signature du responsable légal de l'onglet 1 et l'attestation santé de l'onglet 2
+   restent obligatoires (règles fédérales pour les mineurs). */
+function majAdo(){
+  var ado = (typeof estAdo==='function') && estAdo();
+  var b=document.getElementById('btn-ado-direct'); if(b) b.style.display = ado ? '' : 'none';
+  var l=document.getElementById('lbl-suivant-3'); if(l) l.textContent = ado ? 'Compléter « Parents & Enfant » (facultatif) →' : 'Suivant : Parents & Enfant →';
+  var n=document.getElementById('note-ado'); if(n) n.style.display = ado ? 'block' : 'none';
+}
+function validerAdoDirect(){
+  if(typeof validerOnglet1==='function' && !validerOnglet1()) return;
+  var b=document.getElementById('btn-ado-direct');
+  if(b){ b.disabled=true; b.textContent='Envoi en cours…'; }
+  Promise.resolve(envoyerDossier()).then(function(){
+    if(b){ b.disabled=false; b.textContent="✅ Valider l'inscription"; }
+  }, function(){ if(b){ b.disabled=false; b.textContent="✅ Valider l'inscription"; } });
+}
+document.addEventListener('change', function(e){ if(e.target && e.target.name==='cat-age') majAdo(); });
+document.addEventListener('DOMContentLoaded', majAdo);
+if(document.readyState!=='loading') majAdo();
+window.validerAdoDirect=validerAdoDirect; window.majAdo=majAdo;
 </script>
 </body>
 </html>

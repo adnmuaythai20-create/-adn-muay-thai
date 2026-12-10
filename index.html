@@ -241,6 +241,39 @@ tr:hover td{background:#fafcff}
 .cp-check input{width:auto}
 .cp-sig{max-height:70px;max-width:220px;display:block;margin-top:6px;border:1px dashed var(--bd);border-radius:6px;background:#fff}
 .cp-show-m{display:none}
+/* v2.9 : pointage */
+.due-tag{font-size:11px;font-weight:700;margin-top:2px;line-height:1.3}
+.due-box{margin-top:14px;padding:10px 12px;border-radius:10px;background:#fde8ec;border:1.5px solid #b42340;color:#7a1328;font-size:13.5px;text-align:left;line-height:1.5}
+.due-box.verif{background:#fff6e0;border-color:#e0a800;color:#6b4e00}
+body.borne nav,body.borne #alertBar,body.borne #app-version{display:none!important}
+.borne-wrap{max-width:900px;margin:0 auto}
+.borne-head{text-align:center;margin:10px 0 16px}
+.borne-head h2{margin:4px 0;color:var(--deep);font-size:26px}
+.borne-sub{font-size:17px;font-weight:700;color:var(--blue);margin-bottom:6px}
+.borne-head p{color:var(--grey);margin:6px 0 12px;font-size:15px}
+.borne-count{margin-top:8px;font-weight:700;color:var(--ok)}
+.borne-list .pres-item{padding:14px;font-size:16px}
+/* v2.8 : alertes, pastilles, nouveautés */
+#alertBar{max-width:1200px;margin:10px auto 0;padding:0 16px;display:flex;flex-direction:column;gap:6px}
+#alertBar:empty{display:none}
+.abar{border-radius:10px;padding:8px 12px;font-size:13.5px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;line-height:1.5}
+.abar a{color:inherit;font-weight:700;text-decoration:underline}
+.abar .btn{margin-left:auto}
+.abar-new{background:#e7f0ff;border:1.5px solid #1763C0;color:#0E3A6B}
+.abar-late{background:#fde8ec;border:1.5px solid #b42340;color:#7a1328}
+.abar-verif{background:#fff6e0;border:1.5px solid #e0a800;color:#6b4e00}
+.navbadge{display:inline-block;min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:4px;border-radius:9px;background:#d6304e;color:#fff;font-size:11px;font-weight:800;text-align:center}
+.navbadge.blue{background:#1763C0}
+.tag-new{display:inline-block;background:#1763C0;color:#fff;border-radius:6px;padding:1px 6px;font-size:10.5px;font-weight:800;letter-spacing:.3px;vertical-align:middle}
+tr.row-new td{background:#f0f6ff}
+.cp-panel{border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.cp-panel h3{margin:0 0 8px;font-size:15px}
+.cp-panel.verif{background:#fff6e0;border:1.5px solid #e0a800}
+.cp-panel.late{background:#fde8ec;border:1.5px solid #b42340}
+.cp-panel.prop{background:#e7f0ff;border:1.5px solid #1763C0}
+.cp-item{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 0;border-top:1px solid rgba(0,0,0,.08);font-size:13.5px}
+.cp-item:first-of-type{border-top:0}
+.cp-item .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
 .tile.cp-click{cursor:pointer;transition:transform .12s,box-shadow .12s}
 .tile.cp-click:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(14,58,107,.16)}
 .tile.cp-click:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
@@ -312,6 +345,7 @@ tr:hover td{background:#fafcff}
 </header>
 
 <nav><div class="navwrap"><div class="nav" id="nav"></div><div class="season" id="seasonUI"></div></div></nav>
+<div id="alertBar"></div>
 <main id="main"></main>
 
 <div id="modalRoot"></div>
@@ -451,16 +485,49 @@ const TABS=[
   {id:"data",    lab:"💾 Données",  full:"Sauvegarde"}
 ];
 let CUR="dash";
+try{if(localStorage.getItem('adn_borne')==='1')CUR='presence';}catch(e){}
+function navBadge(id){
+  try{
+    if(id==='membres'){const n=DB.members.filter(x=>x.nouveau).length;return n?`<span class="navbadge" title="${n} nouvelle(s) inscription(s)">${n}</span>`:'';}
+    if(id==='compta'&&typeof CPT!=='undefined'&&CPT.alerts){const a=CPT.alerts();const n=a.verif.length+a.late.length+a.propose.length;return n?`<span class="navbadge${a.late.length?'':' blue'}" title="Paiements à vérifier ou en retard">${n}</span>`:'';}
+  }catch(e){}
+  return '';
+}
 function renderNav(){
   document.getElementById('nav').innerHTML=TABS.map(t=>
-    `<button class="${t.id===CUR?'active':''}" onclick="go('${t.id}')" title="${t.full||t.lab}">${t.lab}</button>`).join("");
+    `<button class="${t.id===CUR?'active':''}" onclick="go('${t.id}')" title="${t.full||t.lab}">${t.lab}${navBadge(t.id)}</button>`).join("");
 }
-function go(id){CUR=id;renderNav();render();window.scrollTo({top:0,behavior:'smooth'});}
+/* ---------- Bandeau d'alertes (v2.8) ---------- */
+function renderAlerts(){
+  const bar=document.getElementById('alertBar');if(!bar)return;
+  if(typeof borneOn==='function'&&borneOn()){bar.innerHTML='';return;} // rien de privé sur la borne
+  let html='';
+  const nouveaux=(DB&&DB.members||[]).filter(x=>x.nouveau);
+  if(nouveaux.length){
+    html+=`<div class="abar abar-new"><b>🔔 ${nouveaux.length===1?'Nouvelle inscription':nouveaux.length+' nouvelles inscriptions'} :</b> `+
+      nouveaux.map(x=>`<a href="javascript:void(0)" onclick="go('membres');editMember('${x.id}')">${esc((x.prenom||'')+' '+(x.nom||''))}</a>`).join(', ')+
+      ` <button class="btn sm o" onclick="voirToutesInscriptions()">✔ Tout marquer comme vu</button></div>`;
+  }
+  try{
+    if(typeof CPT!=='undefined'&&CPT.alerts&&!(CUR==='compta'&&CPT.curSub()==='cotis')){ // sur la page Cotisations, les panneaux détaillés suffisent
+      const a=CPT.alerts();
+      if(a.late.length)html+=`<div class="abar abar-late"><b>⚠ ${a.late.length===1?'1 paiement non reçu':a.late.length+' paiements non reçus'} après le délai :</b> ${a.late.slice(0,3).map(l=>esc(l.nom)+' depuis le '+frDate(l.date)+' ('+l.jours+' j)').join(' · ')}${a.late.length>3?' …':''} <button class="btn sm warn" onclick="CPT.openCotis('late')">Voir</button></div>`;
+      if(a.verif.length)html+=`<div class="abar abar-verif"><b>🔎 ${a.verif.length===1?'1 paiement':a.verif.length+' paiements'} à vérifier sur le compte :</b> ${a.verif.slice(0,3).map(l=>esc(l.nom)+' — '+CPT.fmt(l.montant)).join(' · ')}${a.verif.length>3?' …':''} <button class="btn sm" onclick="CPT.openCotis('verif')">Vérifier</button></div>`;
+      if(a.propose.length)html+=`<div class="abar abar-verif"><b>📝 ${a.propose.length===1?'1 échéancier proposé':a.propose.length+' échéanciers proposés'} par ${a.propose.length===1?'un adhérent':'des adhérents'}, à valider :</b> ${a.propose.slice(0,3).map(l=>esc(l.nom)).join(' · ')} <button class="btn sm" onclick="CPT.openCotis('propose')">Voir</button></div>`;
+    }
+  }catch(e){}
+  bar.innerHTML=html;
+  renderNav();
+}
+function voirToutesInscriptions(){DB.members.forEach(x=>{if(x.nouveau)delete x.nouveau;});save();renderAlerts();if(CUR==='membres'&&document.getElementById('mbody'))renderMembers();toast('Nouvelles inscriptions marquées comme vues.');}
+function go(id){if(borneOn())id='presence';CUR=id;renderNav();render();window.scrollTo({top:0,behavior:'smooth'});}
 
 /* ---------- Render dispatch ---------- */
 function render(){
   const m=document.getElementById('main');
   m.className="page";
+  const bo=borneOn();document.body.classList.toggle('borne',bo);
+  if(bo){CUR='presence';pgBorne(m);return;}
   ({dash:pgDash,membres:pgMembres,presence:pgPresenceMerged,pointage:pgPointage,stats:pgStats,
     planning:pgPlanning,musique:pgMusique,messages:pgMessages,data:pgData,inscriptions:pgInscriptions,dossiers:pgDossiers}[CUR])(m);
 }
@@ -471,7 +538,7 @@ function sectionTitle(pill,txt,extra=""){
 /* =====================  TABLEAU DE BORD  ===================== */
 function pgDash(m){
   const total=DB.members.length;
-  const paid=DB.members.filter(x=>x.paid).length;
+  const concernes=DB.members.filter(x=>x.paid!=='none');const paid=concernes.filter(x=>x.paid===true).length; // v2.8 : sans le bureau ni les « sans cotisation »
   const last30=DB.sessions.filter(s=>{const d=new Date(s.date);return (Date.now()-d)/864e5<=30;});
   const avg=last30.length?Math.round(last30.reduce((a,s)=>a+s.present.length,0)/last30.length):0;
   const perCat=CATS.map(c=>DB.members.filter(x=>x.cat===c.id).length);
@@ -485,7 +552,7 @@ function pgDash(m){
    `<div class="tiles">
      ${tile(total,"Adhérents inscrits","var(--blue)","membres")}
      ${tile(avg,"Présents / séance (30 j)","var(--orange)","presence")}
-     ${tile(paid+" / "+total,"Cotisations réglées","var(--ok)","membres")}
+     <div class="tile" onclick="CPT.openCotis('ok')" style="cursor:pointer" title="Voir les cotisations réglées"><div class="accent" style="background:var(--ok)"></div><div class="k">${paid} / ${concernes.length}</div><div class="l">Cotisations réglées</div><div style="font-size:10px;color:var(--grey);margin-top:2px">hors bureau et « sans cotisation » — cliquer pour voir</div></div>
      ${tile(DB.sessions.length,"Séances enregistrées","var(--dpink)","stats")}
    </div>
    <div class="row" style="margin-top:18px">
@@ -552,7 +619,7 @@ function pgMembres(m){
       <span class="right muted" id="mcount"></span>
    </div>
    <div class="tablewrap"><table>
-     <thead><tr><th>N° Adhérent</th><th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Contact</th><th>Cotisation</th><th>Rôle</th><th>Actions</th></tr></thead>
+     <thead><tr><th title="Numéro de ligne">#</th><th>N° Adhérent</th><th>Nom</th><th>Prénom</th><th>Catégorie</th><th>Contact</th><th>Cotisation</th><th>Rôle</th><th>Actions</th></tr></thead>
      <tbody id="mbody"></tbody></table></div>`;
   renderMembers();
 }
@@ -567,10 +634,11 @@ function renderMembers(){
   const list=membersFiltered();
   document.getElementById('mcount').textContent=list.length+" adhérent"+(list.length>1?"s":"");
   const b=document.getElementById('mbody');
-  if(!list.length){b.innerHTML=`<tr><td colspan="7"><div class="empty">${DB.members.length?'Aucun résultat.':'<b>Aucun adhérent pour le moment.</b><br>Cliquez sur « Nouvel adhérent » pour commencer.'}</div></td></tr>`;return;}
-  b.innerHTML=list.map(x=>{const c=catOf(x.cat);return `<tr>
+  if(!list.length){b.innerHTML=`<tr><td colspan="9"><div class="empty">${DB.members.length?'Aucun résultat.':'<b>Aucun adhérent pour le moment.</b><br>Cliquez sur « Nouvel adhérent » pour commencer.'}</div></td></tr>`;return;}
+  b.innerHTML=list.map((x,i)=>{const c=catOf(x.cat);return `<tr${x.nouveau?' class="row-new"':''}>
+     <td class="muted" style="font-weight:700">${i+1}</td>
      <td><b style="color:var(--blue)">${esc(x.num||"")}</b>${x.dossierRecu?' <span title="Dossier PDF reçu">📄</span>':''}</td>
-     <td>${esc(x.nom)}</td><td>${esc(x.prenom)}</td>
+     <td>${esc(x.nom)}${x.nouveau?' <span class="tag-new" title="Nouvelle inscription en ligne — disparaît quand vous ouvrez la fiche">NOUVEAU</span>':''}</td><td>${esc(x.prenom)}</td>
      <td><span class="tag ${c.cls}">${esc(c.lab)}</span></td>
      <td>${esc(x.tel||"")}${x.tel&&x.email?"<br>":""}<span class="muted" style="font-size:12px">${esc(x.email||"")}</span></td>
      <td>${x.paid==='none'?'<span style="color:var(--blue);font-size:12px">— Sans cotisation —</span>':x.paid?`<span class="paid">✔ Réglée</span>${x.montant?` <span class="muted">(${esc(x.montant)} €)</span>`:""}`:`<span class="unpaid">✘ En attente</span>`}</td>
@@ -580,6 +648,7 @@ function renderMembers(){
 }
 function editMember(id){
   const x=id?DB.members.find(m=>m.id===id):{id:"",nom:"",prenom:"",ddn:"",cat:"jeunes",tel:"",email:"",num:"",paid:false,montant:"200",inscrit:today(),notes:""};
+  if(id&&x&&x.nouveau){delete x.nouveau;save();setTimeout(function(){if(typeof renderAlerts==='function')renderAlerts();if(CUR==='membres'&&document.getElementById('mbody'))renderMembers();},0);} // v2.8 : nouvelle inscription vue
   openModal((id?"Modifier l'adhérent":"Nouvel adhérent"),`
     <div class="grid2">
       <div class="field"><label>Nom</label><input id="f_nom" value="${esc(x.nom)}"></div>
@@ -659,7 +728,7 @@ function editMember(id){
     if(!nom&&!prenom){toast("Indiquez au moins un nom.");return false;}
     let num=val('f_num').trim();if(!num)num=numAdh(prenom,nom);
     const obj={id:x.id||uid(),nom,prenom,ddn:(function(){var v=val('f_ddn').trim();if(!v)return'';if(v.indexOf('-')>=0)return v;var p=v.split('/');return(p.length===3&&p[2].length===4)?(p[2]+'-'+p[1]+'-'+p[0]):''})(),cat:val('f_cat'),tel:val('f_tel').trim(),email:val('f_email').trim(),num,paid:val('f_paid')==='none'?'none':val('f_paid')==='1',montant:val('f_montant').trim(),inscrit:x.inscrit||today(),notes:val('f_notes').trim(),bureau:val('f_bureau').trim(),coach:document.getElementById('f_coach').checked,drive:val('f_drive').trim(),docId:document.getElementById('f_docId').checked,docPhoto:document.getElementById('f_docPhoto').checked,docCertif:document.getElementById('f_docCertif').checked,docInscrit:document.getElementById('f_docInscrit').checked};
-    if(x.id){const i=DB.members.findIndex(m=>m.id===x.id);DB.members[i]=obj;}else DB.members.push(obj);
+    if(x.id){const i=DB.members.findIndex(m=>m.id===x.id);DB.members[i]=Object.assign({},DB.members[i],obj);delete DB.members[i].nouveau;}else DB.members.push(obj);
     save();renderMembers();toast(id?"Adhérent modifié.":"Adhérent ajouté.");return true;
   });
   setTimeout(function(){if(typeof calcAgeAuto==='function')calcAgeAuto();},100);
@@ -708,10 +777,28 @@ function confirmDelMember(id,prenom,nom){
 function val(id){return document.getElementById(id).value;}
 
 /* =====================  PRÉSENCE  ===================== */
+/* ---------- Cotisation au pointage (v2.9) — visible seulement par le coach ---------- */
+function dueInfo(x,date){try{return (typeof CPT!=='undefined'&&CPT.memberDue)?CPT.memberDue(x,date):null;}catch(e){return null;}}
+function dueTag(x,date){
+  const d=dueInfo(x,date);if(!d)return '';
+  const col=d.type==='verif'?'#a96a06':'var(--no)';
+  return `<div class="due-tag" style="color:${col}">${esc(d.texte)}</div>`;
+}
+function presRecap(ids,date,titre){
+  const rows=ids.map(id=>DB.members.find(m=>m.id===id)).filter(Boolean).map(x=>({x,d:dueInfo(x,date)})).filter(r=>r.d);
+  if(!rows.length)return false;
+  openModal((titre||'Séance enregistrée')+' — cotisations à suivre',`
+    <p class="muted" style="margin-top:0">${rows.length===1?'1 présent n\'est':rows.length+' présents ne sont'} pas à jour de ${rows.length===1?'sa':'leur'} cotisation à la date du ${frDate(date)} :</p>
+    ${rows.map(r=>`<div class="cp-item"><span><b>${esc((r.x.prenom||'')+' '+(r.x.nom||''))}</b><br><span style="font-size:12.5px;color:${r.d.type==='verif'?'#a96a06':'var(--no)'}">${esc(r.d.texte)}</span></span><span class="acts"><button class="btn o sm" onclick="CPT.relance('${r.x.id}')">💬 Relancer</button></span></div>`).join('')}
+    <p class="muted" style="font-size:12px;margin-bottom:0">Pour encaisser un paiement : Compta → Cotisations.</p>`,()=>{});
+  const f=document.querySelector('#modalRoot .foot');if(f)f.innerHTML='<button class="btn" onclick="closeModal()">Fermer</button>';
+  return true;
+}
+
 let presDate=today(),presCren=CREN[0],presSet=new Set();
 function pgPresence(m){
   m.innerHTML=
-   sectionTitle("✅","Présence",`<button class="btn ok" onclick="savePres()">Enregistrer la séance</button>`)+
+   sectionTitle("✅","Présence",`<button class="btn o" onclick="startBorne()" title="Confier l'appareil aux adhérents : seul le pointage reste visible">🔒 Mode borne</button> <button class="btn ok" onclick="savePres()">Enregistrer la séance</button>`)+
    `<div class="card">
      <div class="row">
        <div class="field" style="flex:1;min-width:160px"><label>Date</label><input type="date" id="pdate" value="${presDate}" onchange="presDate=this.value;loadPres()"></div>
@@ -755,6 +842,7 @@ function loadPres(){
       <div style="flex:1">
         <div class="nm" style="${on?'color:var(--blue);font-weight:700;':''}">${esc(x.prenom)} ${esc(x.nom)}</div>
         ${on?`<div style="font-size:11px;color:var(--blue);margin-top:1px">✅ Présence validée</div>`:`<div style="font-size:11px;color:var(--grey);margin-top:1px">${esc(x.cat||'')}</div>`}
+        ${dueTag(x,presDate)}
       </div>
     </div>`;
   }).join("");
@@ -778,9 +866,11 @@ function togglePresConfirm(id,el){
         <div style="font-size:48px;margin-bottom:8px">🥊</div>
         <div style="font-size:18px;font-weight:800;color:var(--deep)">${esc(x.prenom)} ${esc(x.nom)}</div>
         <div style="font-size:14px;color:var(--grey);margin-top:4px">Je confirme ma présence à l'entraînement</div>
+        ${(function(){const d=dueInfo(x,presDate);return d?`<div class="due-box ${d.type==='verif'?'verif':''}"><b>Attention : cotisation pas à jour</b><br>${esc(d.texte)}<br>Reste à payer sur la saison : <b>${CPT.fmt(d.reste)}</b></div>`:'';})()}
       </div>
       <div class="foot">
         <button class="btn warn" onclick="closeModal()">Annuler</button>
+        ${dueInfo(x,presDate)?`<button class="btn o" onclick="doPresConfirm('${id}');CPT.relance('${id}')">💬 Valider + relancer</button>`:''}
         <button class="btn ok" onclick="doPresConfirm('${id}')">✅ Je valide ma présence</button>
       </div>
     </div></div>`;
@@ -818,6 +908,7 @@ function savePres(){
   const obj={id:i>=0?DB.sessions[i].id:uid(),date:presDate,cren:presCren,present:[...presSet]};
   if(i>=0)DB.sessions[i]=obj;else DB.sessions.push(obj);
   save();renderHist();updPresInfo();toast("Séance enregistrée ("+presSet.size+" présents).");
+  presRecap([...presSet],presDate,'Séance enregistrée');
 }
 function renderHist(){
   const el=document.getElementById('seshist');if(!el)return;
@@ -1866,6 +1957,69 @@ async function importPDF(inp){
 }
 
 /* ===================== POINTAGE (BORNE) ===================== */
+/* ===================== MODE BORNE (v2.9) =====================
+   L'appareil du club est confié aux adhérents pour qu'ils pointent eux-mêmes :
+   seul l'écran de pointage est visible (pas de menus, pas d'informations privées).
+   Le mode reste actif même si la page est rechargée. Sortie avec le code du coach. */
+const BORNE_PIN="2025";
+let borneSearch="";
+function borneOn(){try{return localStorage.getItem('adn_borne')==='1';}catch(e){return false;}}
+function borneCfg(){try{return JSON.parse(localStorage.getItem('adn_borne_cfg')||'{}')||{};}catch(e){return {};}}
+function startBorne(){
+  if(!ptCode)ptCode=genCode();
+  openModal('🔒 Passer en mode borne',`
+    <p class="muted" style="margin-top:0">L'appareil n'affichera plus que la liste de pointage : les adhérents touchent leur nom puis tapent le code du jour. Les menus, les fiches et la compta deviennent inaccessibles jusqu'à ce que vous quittiez le mode borne avec votre code.</p>
+    <div class="grid2">
+      <div class="field"><label>Date de la séance</label><input type="date" id="bo_date" value="${ptDate||today()}"></div>
+      <div class="field"><label>Créneau</label><select id="bo_cren">${CREN.map(c=>`<option ${c===ptCren?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+    </div>
+    <div class="note" style="text-align:center;font-size:14px">Code du jour à donner aux adhérents (tableau, oral…) :<br><b style="font-size:30px;letter-spacing:5px;color:var(--dpink)">${esc(ptCode)}</b></div>
+    <p class="muted" style="font-size:12px;margin-bottom:0">Pour quitter le mode borne : bouton en bas de l'écran + code du coach.</p>`,()=>{
+      ptDate=v_('bo_date')||today();ptCren=v_('bo_cren');
+      const keep=ptCode;loadPt();if(!ptCode)ptCode=keep;
+      ptOpen=true;savePtLive();
+      try{localStorage.setItem('adn_borne_cfg',JSON.stringify({date:ptDate,cren:ptCren}));localStorage.setItem('adn_borne','1');}catch(e){}
+      borneSearch='';CUR='presence';closeModal();render();window.scrollTo({top:0});
+      toast('Mode borne activé 🔒');return true;
+    });
+  const ok=document.getElementById('modalOk');if(ok)ok.textContent='🔒 Activer le mode borne';
+}
+function v_(id){const e=document.getElementById(id);return e?e.value:'';}
+function pgBorne(m){
+  const c=borneCfg();
+  if(c.date&&(ptDate!==c.date||ptCren!==c.cren)){ptDate=c.date;ptCren=c.cren||ptCren;loadPt();}
+  else if(!ptAuto.size&&!ptValid.size)loadPt();
+  ptOpen=true;
+  m.innerHTML=`<div class="borne-wrap">
+    <div class="borne-head"><div style="font-size:40px">🥊</div><h2>Pointage de la séance</h2>
+      <div class="borne-sub">${frDate(ptDate)} · ${esc(ptCren)}</div>
+      <p>Touchez votre nom, puis tapez le <b>code du jour</b> donné par le coach.</p>
+      <input class="search" id="borneq" placeholder="🔎 Chercher mon nom…" value="${esc(borneSearch)}" oninput="borneSearch=this.value;renderBorneList()" style="max-width:420px;width:100%;font-size:16px;padding:12px">
+      <div class="borne-count" id="bornecount"></div>
+    </div>
+    <div class="pres-list borne-list" id="bornelist"></div>
+    <div style="text-align:center;margin:30px 0 10px"><button class="btn o sm" onclick="quitBorne()">🔒 Quitter le mode borne (coach)</button></div>
+  </div>`;
+  renderBorneList();
+}
+function renderBorneList(){
+  const el=document.getElementById('bornelist');if(!el)return;
+  const q=(borneSearch||'').trim().toLowerCase();
+  const mem=members_sorted().filter(x=>!q||((x.prenom||'')+' '+(x.nom||'')).toLowerCase().includes(q));
+  el.innerHTML=mem.length?mem.map(x=>`<div class="pres-item ${ptAuto.has(x.id)?'on':''}" onclick="ptTap('${x.id}')"><span class="dot">${ptAuto.has(x.id)?'✔':''}</span><span class="nm">${esc(x.prenom)} ${esc(x.nom)}</span></div>`).join(''):'<div class="empty" style="grid-column:1/-1">Aucun nom trouvé.</div>';
+  const cc=document.getElementById('bornecount');if(cc)cc.textContent=ptAuto.size+' pointé'+(ptAuto.size>1?'s':'');
+}
+function quitBorne(){
+  openModal('Quitter le mode borne',`<div class="field"><label>Code du coach</label><input id="bo_pin" type="password" inputmode="numeric" autocomplete="off" style="font-size:22px;letter-spacing:4px;text-align:center"></div><p id="bo_err" style="color:var(--no);font-size:13px;min-height:16px;margin:0"></p>`,()=>{
+    if(v_('bo_pin').trim()!==BORNE_PIN){const e=document.getElementById('bo_err');if(e)e.textContent='❌ Code incorrect.';return false;}
+    try{localStorage.removeItem('adn_borne');}catch(e){}
+    ptOpen=false;closeModal();CUR='presence';renderNav();render();
+    toast('Mode borne désactivé. Pensez à valider la séance.');return true;
+  });
+  const ok=document.getElementById('modalOk');if(ok)ok.textContent='Quitter';
+  setTimeout(()=>{const i=document.getElementById('bo_pin');if(i)i.focus();},60);
+}
+
 let ptDate=today(), ptCren=CREN[0], ptCode="", ptAuto=new Set(), ptValid=new Set(), ptOpen=false;
 function genCode(){return ""+Math.floor(1000+Math.random()*9000);}
 function loadPt(){
@@ -1910,7 +2064,7 @@ function ptTap(id){
   if(!ptOpen){toast("Le pointage est fermé. Le coach doit l'ouvrir.");return;}
   if(ptAuto.has(id)){toast("Déjà pointé.");return;}
   openModal("Code du jour",`<div class="field"><label>Saisissez le code affiché</label><input id="ptcodein" inputmode="numeric" autocomplete="off" placeholder="••••" style="font-size:22px;letter-spacing:4px;text-align:center"></div>`,()=>{
-    if(val('ptcodein').trim()===ptCode){ptAuto.add(id);ptValid.add(id);savePtLive();renderPtList();renderPtValid();toast("Présence enregistrée ✔");return true;}
+    if(val('ptcodein').trim()===ptCode){ptAuto.add(id);ptValid.add(id);savePtLive();renderPtList();renderPtValid();renderBorneList();toast("Présence enregistrée ✔");return true;}
     toast("Code incorrect.");return false;
   });
   setTimeout(()=>{const i=document.getElementById('ptcodein');if(i)i.focus();},60);
@@ -1922,7 +2076,7 @@ function savePtLive(){
 }
 function renderPtValid(){
   const el=document.getElementById('ptvlist');if(!el)return;const mem=members_sorted();
-  el.innerHTML=mem.length?mem.map(x=>`<div class="pres-item ${ptValid.has(x.id)?'on':''}" onclick="ptToggleV('${x.id}')"><span class="dot">${ptValid.has(x.id)?'✔':''}</span><span class="nm">${esc(x.prenom)} ${esc(x.nom)}</span></div>`).join(""):'';
+  el.innerHTML=mem.length?mem.map(x=>`<div class="pres-item ${ptValid.has(x.id)?'on':''}" onclick="ptToggleV('${x.id}')"><span class="dot">${ptValid.has(x.id)?'✔':''}</span><div style="flex:1"><span class="nm">${esc(x.prenom)} ${esc(x.nom)}</span>${dueTag(x,ptDate)}</div></div>`).join(""):'';
   const s=document.getElementById('ptsum');if(s)s.textContent="Auto-pointés : "+ptAuto.size+"   ·   Validés (présents réels) : "+ptValid.size;
 }
 function ptToggleV(id){if(ptValid.has(id))ptValid.delete(id);else ptValid.add(id);renderPtValid();}
@@ -1931,6 +2085,7 @@ function ptSave(){
   const i=DB.sessions.findIndex(s=>s.date===ptDate&&s.cren===ptCren);
   const obj={id:i>=0?DB.sessions[i].id:uid(),date:ptDate,cren:ptCren,present:[...ptValid],auto:[...ptAuto],validated:true,code:ptCode};
   if(i>=0)DB.sessions[i]=obj;else DB.sessions.push(obj);save();toast("Séance validée : "+ptValid.size+" présents.");
+  presRecap([...ptValid],ptDate,'Séance validée');
 }
 
 /* ===================== MUSIQUE ===================== */
@@ -2197,13 +2352,17 @@ function inboxImport(docs){
     Object.keys(m).forEach(function(k){if(k!=='_recu'&&k!=='id')fiche[k]=m[k];});
     fiche.inscriptionId=doc.id;
     const ex=S.members.find(function(x){return inboxKey(x)===inboxKey(fiche);});
+    let mbr;
     if(ex){
       // Adhérent déjà connu : on complète sa fiche sans toucher à son paiement ni à son rôle
       ['paid','montant','inscrit','notes','bureau','coach','num'].forEach(function(k){if(k in ex)delete fiche[k];});
-      Object.assign(ex,fiche);
+      Object.assign(ex,fiche);ex.nouveau=true;mbr=ex;
     }else{
-      S.members.push(Object.assign({id:uid(),paid:false,montant:'200',inscrit:today(),notes:''},fiche));
+      mbr=Object.assign({id:uid(),paid:false,montant:'200',inscrit:today(),notes:''},fiche,{nouveau:true});
+      S.members.push(mbr);
     }
+    // v2.8 : paiement en plusieurs fois demandé dans le formulaire → échéancier proposé, à valider
+    try{ if(parseInt(fiche.plan_nb,10)>1&&mbr.paid!=='none'&&typeof CPT!=='undefined')CPT.proposePlan(mbr,target,fiche.plan_nb,fiche.plan_jour,fiche.plan_debut,fiche.paiement); }catch(e){}
     seen[doc.id]=today();
     noms.push(((fiche.prenom||'')+' '+(fiche.nom||'')).trim());
   });
@@ -2300,7 +2459,7 @@ const DEF_SETTINGS={
   signNom:"", signQualite:"Président(e)", tresorier:"", signImg:"",
   tvaMention:"TVA non applicable, article 293 B du CGI",
   penalites:"Paiement à réception. Pour les clients professionnels : en cas de retard, pénalités au taux de 3 fois le taux d'intérêt légal et indemnité forfaitaire de 40 € pour frais de recouvrement.",
-  iban:"", bic:"", debutSaison:9, soldeInitial:"0", soldeDate:"", u:0
+  iban:"", bic:"", debutSaison:9, soldeInitial:"0", soldeDate:"", delaiVerif:3, u:0
 };
 function blank(){return {version:1,settings:Object.assign({},DEF_SETTINGS),ecritures:[],cotisations:[],dons:[],devis:[],factures:[],plans:[]};}
 function norm(p){
@@ -2541,12 +2700,22 @@ function cotOf(mid,season){const v=versOf(mid,season);return v[v.length-1];}
 function paidOf(mid,season){return Math.round(versOf(mid,season).reduce((s,c)=>s+num(c.montant),0)*100)/100;}
 function planOf(mid,season){return live('plans').filter(p=>p.memberId===mid&&p.season===season).sort((a,b)=>(b.u||0)-(a.u||0))[0];}
 /* état de chaque échéance : payée si le cumul versé couvre le cumul prévu */
+function delaiVerif(){const d=parseInt(CP.settings.delaiVerif,10);return isNaN(d)||d<0?3:Math.min(d,30);}
 function planState(p,paid){
+  const t=today(),dl=delaiVerif();
   let cum=0;return (p.echeances||[]).map(e=>{cum=Math.round((cum+num(e.montant))*100)/100;
-    const ok=paid+0.001>=cum;return Object.assign({},e,{ok,late:!ok&&e.date&&e.date<today()});});
+    const ok=paid+0.001>=cum;
+    const due=!ok&&e.date&&e.date<=t;                      // date passée ou aujourd'hui, pas encore payée
+    const limite=e.date?addDays(e.date,dl):'';               // fin du délai de vérification (2-3 jours de traitement)
+    const late=due&&t>limite;
+    const verif=due&&!late;
+    const reste=ok?0:Math.min(num(e.montant),Math.round((cum-paid)*100)/100);
+    const jours=e.date?Math.max(0,Math.round((new Date(t+'T12:00:00')-new Date(e.date+'T12:00:00'))/86400000)):0;
+    const snoozed=!!(p.snooze&&p.snooze[e.n]===t);
+    return Object.assign({},e,{ok,late,verif,limite,reste,jours,snoozed});});
 }
 function cotState(mb,season){
-  if(mb.paid==='none')return {st:'none',due:0,paid:0,reste:0,vers:[],plan:null,ech:[],late:[]};
+  if(mb.paid==='none')return {st:'none',due:0,paid:0,reste:0,vers:[],plan:null,ech:[],late:[],verif:[]};
   const due=dueOf(mb),vers=versOf(mb.id,season),paid=paidOf(mb.id,season),plan=planOf(mb.id,season);
   const ech=plan?planState(plan,paid):[];
   let st;
@@ -2555,7 +2724,7 @@ function cotState(mb,season){
   else if(paid>0)st='part';
   else st='wait';
   const reste=(st==='ok'||st==='okx')?0:Math.round((due-paid)*100)/100;
-  return {st,due,paid,reste,vers,plan,ech,late:ech.filter(e=>e.late)};
+  return {st,due,paid,reste,vers,plan,ech,late:(st==='ok'||st==='okx')?[]:ech.filter(e=>e.late),verif:(st==='ok'||st==='okx')?[]:ech.filter(e=>e.verif)};
 }
 function syncPaidFlag(mb,season){
   if(!mb||mb.paid==='none'||season!==ROOT.current)return;
@@ -2576,14 +2745,16 @@ function pCotis(b){
   else if(cotFilter==='part')list=rows.filter(r=>r.s.st==='part'||r.s.plan&&r.s.reste>0);
   else if(cotFilter==='late')list=rows.filter(r=>r.s.late.length);
   else if(cotFilter==='none')list=rows.filter(r=>r.s.st==='none');
+  else if(cotFilter==='verif')list=rows.filter(r=>r.s.verif.length);
+  else if(cotFilter==='propose')list=rows.filter(r=>r.s.plan&&r.s.plan.propose);
   const ord={wait:1,part:0,okx:2,ok:2,none:3};
   list.sort((a,b)=>(b.s.late.length?1:0)-(a.s.late.length?1:0)||ord[a.s.st]-ord[b.s.st]||(a.mb.nom||'').localeCompare(b.mb.nom||''));
   const badge=(s,mb)=>s.st==='none'?`<span class="cp-badge grey">${mb&&mb.bureau?'Bureau — sans cotisation':'Sans cotisation'}</span>${licLine(mb,season)}`
     :s.st==='ok'||s.st==='okx'?'<span class="cp-badge ok">✔ Réglée</span>'
     :s.st==='part'?`<span class="cp-badge wait">⏳ Partiel</span><div style="font-size:11.5px;margin-top:2px">${eur(s.paid)} / ${eur(s.due)} · <b>reste ${eur(s.reste)}</b></div>`
     :'<span class="cp-badge no">✘ En attente</span>';
-  const planTxt=s=>s.plan?`<div style="font-size:11.5px;margin-top:3px">📅 ${s.ech.length}× : ${s.ech.map(e=>`<span style="white-space:nowrap;${e.late?'color:var(--no);font-weight:700':e.ok?'color:var(--ok)':''}">${e.ok?'✔':e.late?'⚠':'○'} ${frDate(e.date).slice(0,5)} ${eurPlain(e.montant).replace(',00','')}€</span>`).join(' · ')}</div>`:'';
-  b.innerHTML=`
+  const planTxt=s=>s.plan?`<div style="font-size:11.5px;margin-top:3px">📅 ${s.ech.length}× : ${s.ech.map(e=>`<span style="white-space:nowrap;${e.late?'color:var(--no);font-weight:700':e.verif?'color:#a96a06;font-weight:700':e.ok?'color:var(--ok)':''}">${e.ok?'✔':e.late?'⚠':e.verif?'🔎':'○'} ${frDate(e.date).slice(0,5)} ${eurPlain(e.montant).replace(',00','')}€</span>`).join(' · ')}</div>`:'';
+  b.innerHTML=alertPanels(rows)+`
   <div class="tiles" style="margin-bottom:16px">
     <div ${tileA("c","",!cotFilter)}><i class="accent" style="background:var(--blue)"></i><div class="k" style="font-size:24px">${eur(attendu)}</div><div class="l">Cotisations attendues — saison ${esc(season)}</div></div>
     <div ${tileA("c","ok",cotFilter==='ok')}><i class="accent" style="background:var(--ok)"></i><div class="k" style="font-size:24px">${eur(encaisse)}</div><div class="l">Encaissées</div></div>
@@ -2592,18 +2763,19 @@ function pCotis(b){
   </div>
   <div class="card">
     <div class="toolbar">
-      <select class="flt" onchange="CPT.setCotFilter(this.value)">${sel([{v:'',l:'Tous les adhérents'},{v:'wait',l:'Pas encore à jour'},{v:'part',l:'Paiement en plusieurs fois'},{v:'late',l:'⚠ Échéance en retard'},{v:'ok',l:'Cotisation réglée'},{v:'none',l:'Sans cotisation (bureau…)'}],cotFilter)}</select>
+      <select class="flt" onchange="CPT.setCotFilter(this.value)">${sel([{v:'',l:'Tous les adhérents'},{v:'wait',l:'Pas encore à jour'},{v:'part',l:'Paiement en plusieurs fois'},{v:'verif',l:'🔎 Paiement à vérifier sur le compte'},{v:'late',l:'⚠ Paiement non reçu (en retard)'},{v:'propose',l:'📝 Échéancier proposé, à valider'},{v:'ok',l:'Cotisation réglée'},{v:'none',l:'Sans cotisation (bureau…)'}],cotFilter)}</select>
       <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn o sm" onclick="CPT.copyLate()">📋 Copier la liste des retardataires</button>
       </div>
     </div>
     <p class="muted" style="font-size:12.5px;margin-top:0">Saison <b>${esc(season)}</b>. <b>💶 Encaisser</b> enregistre un paiement (total ou partiel) · <b>📅 Plusieurs fois</b> prépare un échéancier (2×, 3×, mensuel…) · <b>📜</b> montre les versements et les reçus.</p>
-    ${DB.members.length?`<div class="tablewrap"><table><thead><tr><th>Adhérent</th><th class="cp-hide-m">Catégorie</th><th style="text-align:right">Dû</th><th>Statut</th><th class="cp-hide-m">Paiements</th><th></th></tr></thead><tbody>
-    ${list.map(({mb,s})=>{const last=s.vers[s.vers.length-1];return `<tr>
-      <td><b>${esc(mb.nom)}</b> ${esc(mb.prenom)}${mb.bureau?`<div class="muted" style="font-size:11.5px">${esc(mb.bureau)}</div>`:''}</td>
+    ${DB.members.length?`<div class="tablewrap"><table><thead><tr><th title="Numéro de ligne">#</th><th>Adhérent</th><th class="cp-hide-m">Catégorie</th><th style="text-align:right">Dû</th><th>Statut</th><th class="cp-hide-m">Paiements</th><th></th></tr></thead><tbody>
+    ${list.map(({mb,s},i)=>{const last=s.vers[s.vers.length-1];return `<tr>
+      <td class="muted" style="font-weight:700">${i+1}</td>
+      <td><b>${esc(mb.nom)}</b> ${esc(mb.prenom)}${mb.nouveau?' <span class="tag-new">NOUVEAU</span>':''}${mb.bureau?`<div class="muted" style="font-size:11.5px">${esc(mb.bureau)}</div>`:''}</td>
       <td class="cp-hide-m">${mb.cat?`<span class="tag ${catOf(mb.cat).cls}">${esc(catOf(mb.cat).lab)}</span>`:'—'}</td>
       <td class="cp-amt">${s.st==='none'?'—':eur(s.due)}</td>
-      <td>${badge(s,mb)}${s.late.length?`<div style="font-size:11.5px;color:var(--no);font-weight:700;margin-top:2px">⚠ ${s.late.length} échéance(s) en retard</div>`:''}${planTxt(s)}</td>
+      <td>${badge(s,mb)}${s.late.length?`<div style="font-size:11.5px;color:var(--no);font-weight:700;margin-top:2px">⚠ Non reçu depuis le ${frDate(s.late[0].date)} (${s.late[0].jours} j)</div>`:''}${s.verif.length?`<div style="font-size:11.5px;color:#a96a06;font-weight:700;margin-top:2px">🔎 À vérifier sur le compte (prévu le ${frDate(s.verif[0].date)})</div>`:''}${s.plan&&s.plan.propose?'<div style="font-size:11.5px;color:var(--blue);font-weight:700;margin-top:2px">📝 Échéancier proposé par l\'adhérent — à valider</div>':''}${planTxt(s)}</td>
       <td class="cp-hide-m" style="font-size:12.5px">${s.vers.length?`${s.vers.length>1?s.vers.length+' versements · dernier ':''}${frDate(last.date)} · ${esc(last.mode)}${last.cheque?' n° '+esc(last.cheque):''}`:(s.st==='okx'?'<span class="muted">Détail non saisi</span>':'')}</td>
       <td class="cp-act">${s.st==='none'?licBtn(mb,season):''}${s.st==='wait'||s.st==='part'?`<button class="btn ok sm" onclick="CPT.encaisser('${mb.id}')">💶 Encaisser</button><button class="btn o sm" onclick="CPT.editPlan('${mb.id}')">📅 ${s.plan?'Échéancier':'Plusieurs fois'}</button>`:''}
         ${s.st==='okx'?`<button class="btn o sm" onclick="CPT.encaisser('${mb.id}')">Compléter</button>`:''}
@@ -2658,6 +2830,108 @@ function annulerCot(cid){
     if(mb&&c.season===ROOT.current){const was=mb.paid;if(was===true&&paidOf(mb.id,c.season)===0)mb.paid=false;syncPaidFlag(mb,c.season);if(mb.paid!==was)save();}
     rerender();toast('Versement annulé.');
   });
+}
+
+
+/* ===================== SUIVI DES ÉCHÉANCES (v2.8) =====================
+   À la date prévue, l'échéance passe « 🔎 à vérifier sur le compte » pendant le délai
+   de traitement (3 jours par défaut, réglable). Sans validation après ce délai,
+   elle passe « ⚠ non reçue » et une alerte s'affiche en haut de l'application. */
+function alerts(){
+  const out={verif:[],late:[],propose:[]};
+  try{
+    const season=ROOT.current;
+    DB.members.forEach(mb=>{
+      const s=cotState(mb,season);if(s.st==='none')return;
+      const nom=memberName(mb);
+      s.verif.forEach(e=>{if(!e.snoozed)out.verif.push({mid:mb.id,nom,date:e.date,montant:e.reste,limite:e.limite,n:e.n});});
+      s.late.forEach(e=>out.late.push({mid:mb.id,nom,date:e.date,montant:e.reste,jours:e.jours,n:e.n}));
+      if(s.plan&&s.plan.propose)out.propose.push({mid:mb.id,nom});
+    });
+    out.late.sort((a,b)=>a.date.localeCompare(b.date));
+    out.verif.sort((a,b)=>a.date.localeCompare(b.date));
+  }catch(e){}
+  return out;
+}
+function alertPanels(rows){
+  const a=alerts();let h='';
+  if(a.late.length)h+=`<div class="cp-panel late"><h3>⚠ Paiements non reçus après le délai de ${delaiVerif()} jours</h3>${a.late.map(l=>`<div class="cp-item"><span><b>${esc(l.nom)}</b> — échéance n° ${l.n} : <b>${eur(l.montant)}</b> non reçu depuis le <b>${frDate(l.date)}</b> (${l.jours} jour${l.jours>1?'s':''})</span><span class="acts"><button class="btn ok sm" onclick="CPT.encaisser('${l.mid}')">✔ Reçu</button><button class="btn o sm" onclick="CPT.relance('${l.mid}',${l.n})">💬 Relancer</button></span></div>`).join('')}</div>`;
+  if(a.verif.length)h+=`<div class="cp-panel verif"><h3>🔎 À vérifier sur le compte</h3><p class="muted" style="font-size:12.5px;margin:0 0 4px">Regardez le compte du club : si le paiement est arrivé, cliquez sur « ✔ Reçu ». Sinon « Pas encore » (rappel demain). Après ${delaiVerif()} jours sans validation, le paiement passe en retard.</p>${a.verif.map(l=>`<div class="cp-item"><span><b>${esc(l.nom)}</b> — échéance n° ${l.n} : <b>${eur(l.montant)}</b> prévue le ${frDate(l.date)} · à vérifier jusqu'au ${frDate(l.limite)}</span><span class="acts"><button class="btn ok sm" onclick="CPT.encaisser('${l.mid}')">✔ Reçu</button><button class="btn o sm" onclick="CPT.snooze('${l.mid}',${l.n})">Pas encore</button></span></div>`).join('')}</div>`;
+  if(a.propose.length)h+=`<div class="cp-panel prop"><h3>📝 Échéanciers proposés par les adhérents (formulaire en ligne)</h3>${a.propose.map(l=>`<div class="cp-item"><span><b>${esc(l.nom)}</b> souhaite payer en plusieurs fois.</span><span class="acts"><button class="btn sm" onclick="CPT.editPlan('${l.mid}')">Voir et valider</button></span></div>`).join('')}</div>`;
+  return h;
+}
+function snooze(mid,n){
+  const p=planOf(mid,ROOT.current);if(!p)return;
+  p.snooze=Object.assign({},p.snooze||{});p.snooze[n]=today();touch(p);saveCP();rerender();
+  toast("D'accord : on vous le redemandera demain.");
+}
+function telIntl(t){let d=(t||'').replace(/[^\d+]/g,'');if(d.startsWith('+'))return d.slice(1);if(d.startsWith('00'))return d.slice(2);if(/^0[1-9]\d{8}$/.test(d)){const p=d.slice(1);return (/^(69|26)/.test(p)?'262':'33')+p;}return d;}
+function relance(mid,n){
+  const mb=DB.members.find(x=>x.id===mid);if(!mb)return;const s=cotState(mb,ROOT.current);
+  const e=s.ech.find(x=>x.n===n)||s.late[0]||s.verif[0];
+  const msg='Bonjour '+(mb.prenom||'')+',\n\nSauf erreur de notre part, le paiement de '+eur(e?e.reste:s.reste)+(e&&e.date?' prévu le '+frDate(e.date):'')+' pour votre cotisation '+ROOT.current+' au club '+CP.settings.nom+" n'est pas encore arrivé sur notre compte.\n\nPouvez-vous nous dire quand il sera effectué ? Reste à payer sur la saison : "+eur(s.reste)+'.\n\nMerci et à bientôt à l\'entraînement !\n'+(CP.settings.tresorier?CP.settings.tresorier+' — trésorier(ère)':CP.settings.nom);
+  const tel=telIntl(mb.tel||mb.wabox||mb.wafam||'');
+  openModal('Relancer '+esc(memberName(mb)),`
+    <div class="field"><label>Message (modifiable)</label><textarea id="rl_msg" rows="10">${esc(msg)}</textarea></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${tel?`<button class="btn ok" onclick="CPT.relanceGo('wa','${tel}')">💬 Ouvrir WhatsApp (${esc(mb.tel||mb.wabox||mb.wafam)})</button>`:''}
+      <button class="btn o" onclick="CPT.relanceGo('copy')">📋 Copier le message</button>
+      ${mb.email?`<button class="btn o" onclick="CPT.relanceGo('mail','${esc(mb.email)}')">✉ E-mail</button>`:''}
+    </div>${tel?'':'<p class="muted" style="font-size:12px">Aucun numéro de téléphone dans la fiche : copiez le message.</p>'}`,()=>{});
+  closeOnly();
+}
+function relanceGo(how,dest){
+  const msg=v('rl_msg');
+  if(how==='wa'){window.open('https://wa.me/'+dest+'?text='+encodeURIComponent(msg),'_blank','noopener');}
+  else if(how==='mail'){location.href='mailto:'+encodeURIComponent(dest)+'?subject='+encodeURIComponent('Cotisation '+ROOT.current+' — '+CP.settings.nom)+'&body='+encodeURIComponent(msg);}
+  else{if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(msg).then(()=>toast('Message copié.'),()=>toast('Sélectionnez le texte pour le copier.'));}
+}
+/* Échéancier demandé dans le formulaire d'inscription → proposé, à valider par le trésorier */
+function proposePlan(mb,season,nb,jour,debut,paiementTxt){
+  nb=parseInt(nb,10);if(!(nb>1)||!mb||planOf(mb.id,season))return false;
+  nb=Math.min(nb,10);
+  const total=dueOf(mb);
+  jour=Math.min(28,Math.max(1,parseInt(jour,10)||10));
+  let first;
+  if(/^\d{4}-\d{2}$/.test(debut||'')){first=debut+'-'+String(jour).padStart(2,'0');}
+  else{const t=new Date();let d=new Date(t.getFullYear(),t.getMonth(),jour,12);if(d<t)d=new Date(t.getFullYear(),t.getMonth()+1,jour,12);first=d.toISOString().slice(0,10);}
+  const pt=(paiementTxt||'').toLowerCase();
+  const mode=pt.includes('virement')?'Virement':pt.includes('prélèvement')||pt.includes('prelevement')||pt.includes('sepa')?'Prélèvement':pt.includes('espèce')?'Espèces':'Chèque';
+  CP.plans.push(touch({id:uid(),memberId:mb.id,season,total,echeances:splitPlan(total,nb,first,mode),propose:true,demande:{nb,jour,debut:debut||''}}));
+  saveCP();return true;
+}
+function openCotis(f){sub='cotis';cotFilter=f||'';if(typeof go==='function'&&CUR!=='compta')go('compta');else render();setTimeout(()=>{const c=document.querySelector('#cpBody .card');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},80);}
+
+
+/* ===================== SITUATION À LA DATE D'UNE SÉANCE (v2.9) =====================
+   Pour le pointage : l'adhérent est-il à jour de sa cotisation à la date de la séance ?
+   - Paiement en plusieurs fois : échéance passée + délai de vérification non couverte → retard ;
+     échéance dans le délai → à vérifier.
+   - Sans échéancier : cotisation pas (entièrement) réglée 20 jours après l'inscription → à régulariser. */
+const JOURS_GRACE_INSCRIPTION=20;
+function memberDue(mb,dateISO){
+  try{
+    if(!mb||mb.paid==='none')return null;
+    const s=cotState(mb,ROOT.current);
+    if(s.st==='ok'||s.st==='okx'||s.st==='none')return null;
+    const d=dateISO||today(),dl=delaiVerif();
+    if(s.plan&&(s.plan.echeances||[]).length){
+      let cum=0,retard=0,depuis=null,verif=null;
+      s.plan.echeances.forEach(e=>{
+        cum=Math.round((cum+num(e.montant))*100)/100;
+        if(!e.date||s.paid+0.001>=cum)return;
+        if(addDays(e.date,dl)<d){retard=Math.round((cum-s.paid)*100)/100;if(!depuis)depuis=e.date;}
+        else if(e.date<=d&&!verif)verif={date:e.date,montant:Math.min(num(e.montant),Math.round((cum-s.paid)*100)/100)};
+      });
+      if(retard>0)return {type:'late',montant:retard,depuis,reste:s.reste,texte:'⚠ Retard : '+eur(retard)+' depuis le '+frDate(depuis)};
+      if(verif)return {type:'verif',montant:verif.montant,depuis:verif.date,reste:s.reste,texte:'🔎 Paiement du '+frDate(verif.date)+' à vérifier ('+eur(verif.montant)+')'};
+      return null;
+    }
+    const ins=mb.inscrit||'';
+    if(ins&&addDays(ins,JOURS_GRACE_INSCRIPTION)>=d)return null;   // encore dans les 20 jours après l'inscription
+    return {type:'impaye',montant:s.reste,depuis:ins?addDays(ins,JOURS_GRACE_INSCRIPTION):'',reste:s.reste,
+            texte:(s.paid>0?'⚠ Reste '+eur(s.reste)+' à régler':'⚠ Cotisation non réglée ('+eur(s.reste)+')')+(ins?' — inscrit le '+frDate(ins):'')};
+  }catch(e){return null;}
 }
 
 /* ----- Licence payée par le club (membres du bureau / sans cotisation) — v2.6 ----- */
@@ -2738,7 +3012,8 @@ function editPlan(mid){
     const sum=planDraft.echeances.reduce((x,e)=>x+num(e.montant),0);
     if(Math.abs(sum-tot)>=0.005){toast('Le total des échéances ('+eur(sum)+') doit être égal à '+eur(tot)+'. Cliquez sur « Recalculer ».');return false;}
     planDraft.echeances=planDraft.echeances.map((e,i)=>({n:i+1,date:e.date,montant:num(e.montant),mode:e.mode,cheque:(e.cheque||'').trim(),banque:e.banque||''}));
-    if(p){Object.assign(p,planDraft);touch(p);}else{CP.plans.push(touch(Object.assign({id:uid()},planDraft)));}
+    delete planDraft.propose;
+    if(p){Object.assign(p,planDraft);delete p.propose;touch(p);}else{CP.plans.push(touch(Object.assign({id:uid()},planDraft)));}
     if(Math.abs(dueOf(mb)-tot)>=0.005){mb.montant=String(tot).replace('.',',');save();}
     saveCP();syncPaidFlag(mb,season);toast('Échéancier enregistré : '+planDraft.echeances.length+' paiements.');
     const pid=(p||CP.plans[CP.plans.length-1]).id;
@@ -3045,6 +3320,7 @@ function pReglages(b){
       ${f('cs_si','Solde de départ (banque + caisse) €',s.soldeInitial)}
       <div class="field"><label>Date du solde de départ</label><input type="date" id="cs_sd" value="${esc(s.soldeDate||'')}"></div>
     </div>
+    <div class="field" style="max-width:420px"><label>Délai de vérification d'un paiement prévu (jours de traitement bancaire)</label><input id="cs_delai" type="number" min="0" max="30" value="${esc(String(s.delaiVerif==null?3:s.delaiVerif))}"><div class="muted" style="font-size:12px;margin-top:3px">Pendant ce délai, l'échéance est « à vérifier sur le compte » ; ensuite, elle passe « non reçue » avec une alerte.</div></div>
     <button class="btn" onclick="CPT.saveSettings()">Enregistrer les réglages</button>
   </div>
   <div class="card" style="margin-top:16px"><h3>💾 Sauvegarde de la comptabilité</h3>
@@ -3061,7 +3337,7 @@ function saveSettings(){
   const s=CP.settings;
   Object.assign(s,{nom:v('cs_nom').trim(),objet:v('cs_objet').trim(),adresse:v('cs_adr').trim(),cp:v('cs_cp').trim(),ville:v('cs_ville').trim(),siret:v('cs_siret').replace(/\s/g,''),rna:v('cs_rna').trim(),email:v('cs_mail').trim(),tel:v('cs_tel').trim(),
     interetGeneral:!!v('cs_ig'),orgType:v('cs_org'),signNom:v('cs_sn').trim(),signQualite:v('cs_sq').trim(),tresorier:v('cs_tres').trim(),
-    tvaMention:v('cs_tva').trim(),penalites:v('cs_pen').trim(),iban:v('cs_iban').trim(),bic:v('cs_bic').trim(),debutSaison:parseInt(v('cs_deb'),10)||9,soldeInitial:v('cs_si').trim()||'0',soldeDate:v('cs_sd')});
+    tvaMention:v('cs_tva').trim(),penalites:v('cs_pen').trim(),iban:v('cs_iban').trim(),bic:v('cs_bic').trim(),debutSaison:parseInt(v('cs_deb'),10)||9,soldeInitial:v('cs_si').trim()||'0',soldeDate:v('cs_sd'),delaiVerif:(String(v('cs_delai')).trim()===''||isNaN(parseInt(v('cs_delai'),10)))?3:Math.min(30,Math.max(0,parseInt(v('cs_delai'),10)))});
   s.u=now();saveCP();toast('Réglages enregistrés.');rerender();
 }
 function loadSig(inp){
@@ -3302,8 +3578,8 @@ return {
   page,go:go2,start,stop,setPeriod:p=>{period=p;render();},setJType:t=>{jType=t;render();},
   setJSearch:q=>{jSearch=q;render();const e=document.getElementById('cpJs');if(e){e.focus();e.setSelectionRange(q.length,q.length);}},
   setCotFilter:f=>{cotFilter=f;render();},setDonYear:y=>{donYear=y;render();},
-  editEcr,delEcr,pointe,csvJournal,encaisser,annulerCot,copyLate,printCot,printCotTotal,printPlan,editPlan,delPlan,regenPlan,setEch,histCot,
-  editDon,fillDonor,delDon,printDon,printRecap,sendDon,sendDo,tile,tileGo,licPay,licDel,
+  fmt:eur,curSub:()=>sub,editEcr,delEcr,pointe,csvJournal,encaisser,annulerCot,copyLate,printCot,printCotTotal,printPlan,editPlan,delPlan,regenPlan,setEch,histCot,
+  editDon,fillDonor,delDon,printDon,printRecap,sendDon,sendDo,tile,tileGo,licPay,licDel,alerts,snooze,relance,relanceGo,proposePlan,openCotis,memberDue,
   editDoc,fillClient,setLine,addLine,rmLine,setDevSt,dupDoc,delDevis,toFacture,payFacture,unpayFacture,cancelFacture,printDoc,
   printBilan,saveSettings,loadSig,clearSig,exportJSON,importJSON,doPrint,closePrint,
   _lettres:euroLettres,_data:()=>CP,_merge:merge
@@ -3313,7 +3589,7 @@ return {
 /* ---------- branchement dans l'application ---------- */
 TABS.splice(TABS.findIndex(t=>t.id==='data'),0,{id:"compta",lab:"💰 Compta",full:"Comptabilité"});
 var _cpRenderOrig=render;
-render=function(){if(CUR==='compta'){const m=document.getElementById('main');m.className='page';CPT.page(m);}else _cpRenderOrig();};
+render=function(){if(CUR==='compta'){const m=document.getElementById('main');m.className='page';CPT.page(m);}else _cpRenderOrig();if(typeof renderAlerts==='function')renderAlerts();};
 renderNav();
 try{if(typeof firebase!=='undefined'&&firebase.apps.length){firebase.auth().onAuthStateChanged(function(u){if(u)CPT.start();else{CPT.stop();inboxStop();}});}}catch(e){}
 
@@ -3330,6 +3606,6 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
   z-index:9999;
   pointer-events:none;
   font-family:monospace;
-">v2.7 — Décembre 2026 (inscriptions sécurisées)</div>
+">v2.9 — Décembre 2026 (mode borne + cotisations au pointage)</div>
 </body>
 </html>
