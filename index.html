@@ -384,11 +384,36 @@ const CATS=[
   {id:"competiteurs",lab:"Compétiteurs",cls:"c"}
 ];
 const CREN=[
-  "Lundi 19h00-21h00 (Débutants & Compétiteurs)",
-  "Mercredi 20h00-21h30 (Compétiteurs)",
+  "Lundi 19h00-21h00 (Tous niveaux)",
+  "Mercredi 20h00-21h30 (Tous niveaux)",
   "Vendredi 18h00-19h00 (Section Jeunes dès 8 ans)",
-  "Vendredi 19h00-21h00 (Débutants & Compétiteurs)"
+  "Vendredi 19h00-21h00 (Tous niveaux)"
 ];
+/* v2.10 : anciens noms de créneaux → nouveaux (les anciennes séances restent reconnues) */
+const CREN_ANCIENS={
+  "Lundi 19h00-21h00 (Débutants & Compétiteurs)":"Lundi 19h00-21h00 (Tous niveaux)",
+  "Mercredi 20h00-21h30 (Compétiteurs)":"Mercredi 20h00-21h30 (Tous niveaux)",
+  "Vendredi 19h00-21h00 (Débutants & Compétiteurs)":"Vendredi 19h00-21h00 (Tous niveaux)"
+};
+function normCren(c){return CREN_ANCIENS[c]||c;}
+function migrerSeances(){
+  try{
+    Object.values((ROOT&&ROOT.seasons)||{}).forEach(se=>{
+      if(!se||!Array.isArray(se.sessions))return;
+      if(!se.sessions.some(x=>CREN_ANCIENS[x.cren]))return;
+      const out=[],idx={};
+      se.sessions.forEach(x=>{
+        const c=normCren(x.cren),k=x.date+'||'+c;
+        if(idx[k]==null){idx[k]=out.length;out.push(Object.assign({},x,{cren:c}));return;}
+        const y=out[idx[k]];
+        y.present=[...new Set([...(y.present||[]),...(x.present||[])])];
+        y.auto=[...new Set([...(y.auto||[]),...(x.auto||[])])];
+        y.validated=(y.validated!==false)&&(x.validated!==false);
+      });
+      se.sessions.length=0;out.forEach(x=>se.sessions.push(x));
+    });
+  }catch(e){}
+}
 const DEFAULT_SCHEDULE=[
     {day:"Lundi",hr:"19h00 - 21h00",gp:"Débutants & Compétiteurs",lieu:"Gymnase des Avirons"},
     {day:"Mercredi",hr:"20h00 - 21h30",gp:"Cours spécial compétiteur",lieu:"Gymnase des Avirons"},
@@ -526,9 +551,10 @@ function go(id){if(borneOn())id='presence';CUR=id;renderNav();render();window.sc
 function render(){
   const m=document.getElementById('main');
   m.className="page";
+  migrerSeances();
   const bo=borneOn();document.body.classList.toggle('borne',bo);
   if(bo){CUR='presence';pgBorne(m);return;}
-  ({dash:pgDash,membres:pgMembres,presence:pgPresenceMerged,pointage:pgPointage,stats:pgStats,
+  ({dash:pgDash,membres:pgMembres,presence:pgPresence,pointage:pgPresence,stats:pgStats,
     planning:pgPlanning,musique:pgMusique,messages:pgMessages,data:pgData,inscriptions:pgInscriptions,dossiers:pgDossiers}[CUR])(m);
 }
 function sectionTitle(pill,txt,extra=""){
@@ -795,129 +821,247 @@ function presRecap(ids,date,titre){
   return true;
 }
 
-let presDate=today(),presCren=CREN[0],presSet=new Set();
+let presDate=today(),presCren=CREN[0],presSet=new Set(),presUnlock='';
+/* ===================== RÈGLES DE COMPTAGE DES SÉANCES (v2.10) =====================
+   - Une séance « réalisée » = une séance enregistrée avec au moins 1 présent.
+   - Pour chaque adhérent, une séance est « prévue » si :
+       · elle a lieu à partir de sa date d'inscription ;
+       · c'est un créneau de son groupe : Jeunes (8-11 ans) → vendredi 18h ; tous les autres → lundi, mercredi, vendredi 19h ;
+   - Ados (12-17 ans) : un mercredi veille d'école (hors vacances / jour férié) est FACULTATIF :
+       absent → ne compte pas ; présent → compte.
+   - Une présence compte toujours, même sur un créneau qui n'est pas le sien.                     */
+function pointable(x){return !!x&&!x.coach&&!(x.bureau&&x.cat!=='competiteurs');}
+function ageAt(ddn,date){
+  if(!ddn||!/^\d{4}-\d{2}-\d{2}$/.test(ddn))return null;
+  const [y,m,d]=ddn.split('-').map(Number),[Y,M,D]=(date||today()).split('-').map(Number);
+  let a=Y-y;if(M<m||(M===m&&D<d))a--;return a;
+}
+function estJeune(x,date){if(x.cat==='jeunes')return true;const a=ageAt(x.ddn,date);return a!=null&&a<12;}
+function estAdo(x,date){const a=ageAt(x.ddn,date);return a!=null&&a>=12&&a<=17&&x.cat!=='jeunes';}
+function crenJeunes(c){return /jeunes/i.test(c||'')||/^Vendredi 18h/.test(c||'');}
+function jourSem(date){return new Date(date+'T12:00:00').getDay();}
+function sesReelles(){return DB.sessions.filter(s=>s.present&&s.present.length);}
+function sesStatut(x,s){
+  if((s.present||[]).includes(x.id))return 'present';
+  if(!pointable(x))return 'hors';
+  if(x.inscrit&&s.date<x.inscrit)return 'hors';
+  if(crenJeunes(s.cren)!==estJeune(x,s.date))return 'hors';
+  if(jourSem(s.date)===3&&estAdo(x,s.date)&&CAL.ecoleLendemain(s.date))return 'facultatif';
+  return 'absent';
+}
+function bilanPresence(x){
+  const b={presents:0,prevues:0,absences:0,facultatifs:0,taux:0};
+  sesReelles().forEach(s=>{const st=sesStatut(x,s);
+    if(st==='present'){b.presents++;b.prevues++;}
+    else if(st==='absent'){b.absences++;b.prevues++;}
+    else if(st==='facultatif')b.facultatifs++;});
+  b.taux=b.prevues?Math.round(b.presents/b.prevues*100):0;
+  return b;
+}
+
+/* ===================== CALENDRIER SCOLAIRE DE LA RÉUNION (v2.10) =====================
+   Source officielle : ministère de l'Éducation nationale (data.education.gouv.fr).
+   Chaque période = [dernier jour de classe, jour de reprise] (élèves).
+   Les dates intégrées servent hors ligne ; l'application se met à jour seule (1 fois par semaine, si en ligne). */
+const CAL=(function(){
+  const DEFAUT=[
+    ['2025-10-11','2025-10-27'],['2025-12-19','2026-01-21'],['2026-02-28','2026-03-16'],['2026-05-02','2026-05-18'],['2026-07-04','2026-08-18'],
+    ['2026-10-10','2026-10-26'],['2026-12-19','2027-02-01'],['2027-03-16','2027-03-30'],['2027-05-05','2027-05-19'],['2027-07-03','2027-08-17']
+  ];
+  const URL_API='https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-calendrier-scolaire/records?select=description,population,start_date,end_date,annee_scolaire&where=location%3D%22R%C3%A9union%22&order_by=start_date%20desc&limit=40';
+  function lire(){try{return JSON.parse(localStorage.getItem('adn_calscol')||'null');}catch(e){return null;}}
+  function periodes(){
+    const m={};DEFAUT.forEach(p=>m[p[0]]=p[1]);
+    const c=lire();if(c&&Array.isArray(c.periodes))c.periodes.forEach(p=>{if(p&&p[0]&&p[1])m[p[0]]=p[1];});
+    return Object.keys(m).sort().map(k=>[k,m[k]]);
+  }
+  function plus(iso,n){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10);}
+  function paques(Y){const a=Y%19,b=Math.floor(Y/100),c=Y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return Y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0');}
+  function feries(Y){const p=paques(Y);return [Y+'-01-01',plus(p,1),Y+'-05-01',Y+'-05-08',plus(p,39),plus(p,50),Y+'-07-14',Y+'-08-15',Y+'-11-01',Y+'-11-11',Y+'-12-20',Y+'-12-25'];}
+  function enVacances(date){return periodes().some(p=>date>p[0]&&date<p[1]);}
+  function vacancesDe(date){const p=periodes().find(p=>date>p[0]&&date<p[1]);return p||null;}
+  function ecole(date){const j=jourSem(date);if(j===0||j===6)return false;if(feries(+date.slice(0,4)).includes(date))return false;return !enVacances(date);}
+  function ecoleLendemain(date){return ecole(plus(date,1));}
+  function versParis(iso){return new Date(Date.parse(iso)+3*3600e3).toISOString().slice(0,10);}
+  async function maj(force){
+    try{
+      const c=lire();
+      if(!force&&c&&c.maj&&(Date.now()-Date.parse(c.maj))<7*864e5)return false;
+      if(typeof navigator!=='undefined'&&navigator.onLine===false)return false;
+      const r=await fetch(URL_API,{cache:'no-store'});if(!r.ok)return false;
+      const j=await r.json();const def={};DEFAUT.forEach(p=>def[p[0]]=p[1]);
+      const per=[];
+      (j.results||[]).forEach(o=>{
+        if(!o.start_date||/enseignant/i.test(o.population||''))return;
+        const fin=versParis(o.start_date);let rep=o.end_date?versParis(o.end_date):'';
+        if(!rep||rep<=fin)rep=def[fin]||plus(fin,45);
+        per.push([fin,rep]);
+      });
+      if(!per.length)return false;
+      localStorage.setItem('adn_calscol',JSON.stringify({maj:new Date().toISOString(),periodes:per}));
+      return true;
+    }catch(e){return false;}
+  }
+  function info(){const c=lire();return c&&c.maj?('mis à jour le '+frDate(c.maj.slice(0,10))):'dates intégrées 2025-2027';}
+  return {periodes,enVacances,vacancesDe,ecole,ecoleLendemain,feries,maj,info};
+})();
+setTimeout(()=>{CAL.maj().then(ok=>{if(ok&&!borneOn()&&(CUR==='presence'||CUR==='stats'))render();});},4000);
+
+/* ===================== PRÉSENCE (v2.10 : une seule page) ===================== */
+function sesFind(d,c){return DB.sessions.find(s=>s.date===d&&s.cren===c);}
+function sesValidee(s){return !!s&&s.validated!==false;}
+function sesWrite(d,c,patch){
+  const i=DB.sessions.findIndex(s=>s.date===d&&s.cren===c);
+  if(patch&&Array.isArray(patch.present)&&!patch.present.length){if(i>=0){DB.sessions.splice(i,1);save();}return null;}
+  const base=i>=0?DB.sessions[i]:{id:uid(),date:d,cren:c,present:[],auto:[],validated:false};
+  const obj=Object.assign({},base,patch);
+  if(!Array.isArray(obj.present))obj.present=[];if(!Array.isArray(obj.auto))obj.auto=[];
+  if(i>=0)DB.sessions[i]=obj;else DB.sessions.push(obj);
+  save();return obj;
+}
+function presMembres(){return DB.members.filter(pointable).slice().sort((a,b)=>(a.nom||"").localeCompare(b.nom||""));}
+function presKey(){return presDate+"||"+presCren;}
+/* Une séance validée ne se modifie qu'avec le code (2025) */
+function presVerrou(suite){
+  const s=sesFind(presDate,presCren);
+  if(!sesValidee(s)||presUnlock===presKey()){suite();return;}
+  openModal('🔒 Séance déjà validée',`<p style="margin-top:0">La séance du <b>${frDate(presDate)}</b> (${esc(presCren)}) est validée.<br>Pour la modifier, tapez le code.</p><div class="field"><label>Code</label><input id="pv_pin" type="password" inputmode="numeric" autocomplete="off" maxlength="10" style="font-size:22px;letter-spacing:4px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modalOk').click();}"></div><p id="pv_err" style="color:var(--no);font-size:13px;min-height:16px;margin:0"></p>`,()=>{
+    if(v_('pv_pin').trim()!==BORNE_PIN){const e=document.getElementById('pv_err');if(e)e.textContent='❌ Code incorrect. La séance n\'est pas modifiée.';const i=document.getElementById('pv_pin');if(i){i.value='';i.focus();}return false;}
+    presUnlock=presKey();closeModal();setTimeout(suite,0);return false;
+  });
+  const ok=document.getElementById('modalOk');if(ok)ok.textContent='🔓 Modifier';
+  setTimeout(()=>{const i=document.getElementById('pv_pin');if(i)i.focus();},60);
+}
 function pgPresence(m){
+  const sans=presMembres().filter(x=>!x.ddn);
   m.innerHTML=
-   sectionTitle("✅","Présence",`<button class="btn o" onclick="startBorne()" title="Confier l'appareil aux adhérents : seul le pointage reste visible">🔒 Mode borne</button> <button class="btn ok" onclick="savePres()">Enregistrer la séance</button>`)+
+   sectionTitle("✅","Présence",`<button class="btn o" onclick="startBorne()" title="Confier l'appareil aux adhérents : seul le pointage reste visible">🔒 Mode borne</button>`)+
    `<div class="card">
      <div class="row">
        <div class="field" style="flex:1;min-width:160px"><label>Date</label><input type="date" id="pdate" value="${presDate}" onchange="presDate=this.value;loadPres()"></div>
        <div class="field" style="flex:2;min-width:220px"><label>Créneau</label><select id="pcren" onchange="presCren=this.value;loadPres()">${CREN.map(c=>`<option ${c===presCren?'selected':''}>${c}</option>`).join("")}</select></div>
        <div class="field" style="align-self:flex-end"><button class="btn o sm" onclick="presAll(true)">Tout cocher</button> <button class="btn o sm" onclick="presAll(false)">Tout décocher</button></div>
      </div>
-     <p class="muted" id="presinfo" style="margin:4px 0 0"></p>
+     <div id="presinfo" style="margin:6px 0 0"></div>
+     ${sans.length?`<p class="muted" style="font-size:12.5px;margin:6px 0 0">⚠ Sans date de naissance (en mode borne, ils pointent avec le seul code du jour) : ${sans.map(x=>esc(x.prenom+' '+x.nom)).join(', ')}. Complétez leur fiche.</p>`:''}
      <div class="pres-list" id="preslist"></div>
+     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)">
+       <button class="btn ok" id="btnValider" onclick="validerSeance()">✔ Valider la séance</button>
+       <span class="muted" style="font-size:12.5px">Vérifiez la liste (📲 = pointé par l'adhérent en mode borne), puis validez. Une séance validée ne se modifie plus qu'avec le code.</span>
+     </div>
    </div>
-   <div class="card" style="margin-top:16px"><h3>Dernières séances</h3><div id="seshist"></div></div>`;
+   <div class="card" style="margin-top:16px"><h3 style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">Dernières séances <span id="sescount" style="font-size:14px;color:var(--blue)"></span></h3><div id="seshist"></div></div>`;
   loadPres();renderHist();
 }
-/* Vue fusionnée : pointage manuel du coach + mode borne, dans un seul onglet Présence */
-function pgPresenceMerged(m){
-  pgPresence(m);
-  var sep=document.createElement('div');
-  sep.style.marginTop='26px';
-  sep.style.paddingTop='4px';
-  sep.style.borderTop='2px dashed #d0d7e2';
-  m.appendChild(sep);
-  var wrap=document.createElement('div');
-  m.appendChild(wrap);
-  pgPointage(wrap);
-}
-function presKey(){return presDate+"||"+presCren;}
+function pgPresenceMerged(m){pgPresence(m);}
 function loadPres(){
-  const ex=DB.sessions.find(s=>s.date===presDate&&s.cren===presCren);
+  const ex=sesFind(presDate,presCren);
   presSet=new Set(ex?ex.present:[]);
-  // Exclure du pointage : bureau non-compétiteurs et coach
-  const mem=DB.members.filter(x=>{
-    if(x.coach)return false; // le coach ne pointe pas
-    if(x.bureau&&x.cat!=='competiteurs')return false; // bureau sauf compétiteur
-    return true;
-  }).slice().sort((a,b)=>(a.nom||"").localeCompare(b.nom||""));
-  const el=document.getElementById('preslist');
-  if(!mem.length){el.innerHTML=`<div class="empty" style="grid-column:1/-1">Ajoutez d'abord des adhérents.</div>`;document.getElementById('presinfo').textContent="";return;}
+  const auto=new Set(ex&&ex.auto?ex.auto:[]);
+  const mem=presMembres();
+  const el=document.getElementById('preslist');if(!el)return;
+  if(!mem.length){el.innerHTML=`<div class="empty" style="grid-column:1/-1">Ajoutez d'abord des adhérents.</div>`;updPresInfo();return;}
   el.innerHTML=mem.map(x=>{
     const on=presSet.has(x.id);
+    const st=sesStatut(x,{date:presDate,cren:presCren,present:[]});
+    const note=on?(auto.has(x.id)?'📲 Pointé(e) en mode borne':'✅ Présent(e)'):(st==='facultatif'?'Ado : mercredi facultatif (école demain)':st==='hors'?(x.inscrit&&presDate<x.inscrit?'Pas encore inscrit(e) à cette date':'Hors de son créneau'):esc(catOf(x.cat).lab||''));
     return `<div class="pres-item ${on?'on':''}" onclick="togglePresConfirm('${x.id}',this)" style="${on?'border-color:var(--blue);background:#e8f0fe;':''}">
       <span class="dot" style="${on?'background:var(--blue);border-color:var(--blue);color:#fff;font-size:14px;':''}">&#${on?'10003':'160'};</span>
       <div style="flex:1">
         <div class="nm" style="${on?'color:var(--blue);font-weight:700;':''}">${esc(x.prenom)} ${esc(x.nom)}</div>
-        ${on?`<div style="font-size:11px;color:var(--blue);margin-top:1px">✅ Présence validée</div>`:`<div style="font-size:11px;color:var(--grey);margin-top:1px">${esc(x.cat||'')}</div>`}
+        <div style="font-size:11px;color:${on?'var(--blue)':'var(--grey)'};margin-top:1px">${note}</div>
         ${dueTag(x,presDate)}
       </div>
     </div>`;
   }).join("");
   updPresInfo();
 }
-function updPresInfo(){document.getElementById('presinfo').textContent=presSet.size+" présent"+(presSet.size>1?"s":"")+" sur "+DB.members.length+(DB.sessions.find(s=>s.date===presDate&&s.cren===presCren)?" · séance déjà enregistrée (modifiable)":"");}
-function togglePres(id,el){if(presSet.has(id)){presSet.delete(id);el.classList.remove('on');el.querySelector('.dot').textContent='';}else{presSet.add(id);el.classList.add('on');el.querySelector('.dot').textContent='✔';}updPresInfo();}
-function togglePresConfirm(id,el){
-  if(presSet.has(id)){
-    // Décocher directement
-    presSet.delete(id);
-    loadPres();
-  } else {
-    // Confirmation avant de cocher
-    const x=DB.members.find(m=>m.id===id);
-    if(!x)return;
+function updPresInfo(){
+  const el=document.getElementById('presinfo');if(!el)return;
+  const ex=sesFind(presDate,presCren);const nAuto=ex&&ex.auto?ex.auto.filter(id=>presSet.has(id)).length:0;
+  const etat=!ex||!ex.present.length?'<span class="muted">Séance pas encore pointée</span>':sesValidee(ex)?'<b style="color:var(--ok)">✔ Séance validée</b>':'<b style="color:#a96a06">⏳ À valider</b>';
+  const vac=CAL.vacancesDe(presDate);
+  el.innerHTML=`<b>${presSet.size}</b> présent${presSet.size>1?'s':''}${nAuto?` · dont 📲 ${nAuto} pointé${nAuto>1?'s':''} en borne`:''} · ${etat}${vac?` · <span class="muted">🏖 vacances scolaires</span>`:''}`;
+  const b=document.getElementById('btnValider');if(b)b.textContent=sesValidee(ex)&&ex&&ex.present.length?'✔ Séance validée (revalider)':'✔ Valider la séance';
+}
+function togglePres(id){togglePresConfirm(id);}
+function togglePresConfirm(id){
+  presVerrou(()=>{
+    if(presSet.has(id)){
+      const ex=sesFind(presDate,presCren);
+      sesWrite(presDate,presCren,{present:(ex?ex.present:[]).filter(p=>p!==id),auto:(ex&&ex.auto?ex.auto:[]).filter(p=>p!==id)});
+      loadPres();renderHist();return;
+    }
+    const x=DB.members.find(m=>m.id===id);if(!x)return;
+    const d=dueInfo(x,presDate);
     const root=document.getElementById('modalRoot');
     root.innerHTML=`<div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-width:380px">
-      <header style="background:var(--blue)"><b>✅ Valider la présence</b></header>
+      <header style="background:var(--blue)"><b>✅ Marquer présent(e)</b></header>
       <div class="body" style="text-align:center;padding:24px 18px">
         <div style="font-size:48px;margin-bottom:8px">🥊</div>
         <div style="font-size:18px;font-weight:800;color:var(--deep)">${esc(x.prenom)} ${esc(x.nom)}</div>
-        <div style="font-size:14px;color:var(--grey);margin-top:4px">Je confirme ma présence à l'entraînement</div>
-        ${(function(){const d=dueInfo(x,presDate);return d?`<div class="due-box ${d.type==='verif'?'verif':''}"><b>Attention : cotisation pas à jour</b><br>${esc(d.texte)}<br>Reste à payer sur la saison : <b>${CPT.fmt(d.reste)}</b></div>`:'';})()}
+        <div style="font-size:14px;color:var(--grey);margin-top:4px">${frDate(presDate)} · ${esc(presCren)}</div>
+        ${d?`<div class="due-box ${d.type==='verif'?'verif':''}"><b>Attention : cotisation pas à jour</b><br>${esc(d.texte)}<br>Reste à payer sur la saison : <b>${CPT.fmt(d.reste)}</b></div>`:''}
       </div>
       <div class="foot">
         <button class="btn warn" onclick="closeModal()">Annuler</button>
-        ${dueInfo(x,presDate)?`<button class="btn o" onclick="doPresConfirm('${id}');CPT.relance('${id}')">💬 Valider + relancer</button>`:''}
-        <button class="btn ok" onclick="doPresConfirm('${id}')">✅ Je valide ma présence</button>
+        ${d?`<button class="btn o" onclick="doPresConfirm('${id}');CPT.relance('${id}')">💬 Valider + relancer</button>`:''}
+        <button class="btn ok" onclick="doPresConfirm('${id}')">✅ Présent(e)</button>
       </div>
     </div></div>`;
-  }
+  });
 }
 function doPresConfirm(id){
-  presSet.add(id);
-  // Sauvegarder immédiatement dans DB.sessions
-  const i = DB.sessions.findIndex(s => s.date === presDate && s.cren === presCren);
-  const obj = {id: i >= 0 ? DB.sessions[i].id : uid(), date: presDate, cren: presCren, present: [...presSet]};
-  if(i >= 0) DB.sessions[i] = obj; else DB.sessions.push(obj);
-  save();
-  closeModal();
-  loadPres();
-  toast("✅ Présence enregistrée !");
+  const ex=sesFind(presDate,presCren);const p=new Set(ex?ex.present:[]);p.add(id);
+  sesWrite(presDate,presCren,{present:[...p]});
+  closeModal();loadPres();renderHist();toast("✅ Présence enregistrée !");
 }
 function presAll(v){
-  // Membres réellement affichés dans la liste (mêmes exclusions que loadPres)
-  var mem=DB.members.filter(function(x){
-    if(x.coach)return false;
-    if(x.bureau&&x.cat!=='competiteurs')return false;
-    return true;
+  presVerrou(()=>{
+    const ex=sesFind(presDate,presCren);
+    if(!v&&!ex){loadPres();return;}
+    const ids=v?presMembres().map(x=>x.id):[];
+    sesWrite(presDate,presCren,{present:ids,auto:(ex&&ex.auto?ex.auto:[]).filter(id=>ids.includes(id))});
+    loadPres();renderHist();
   });
-  var ids=v?mem.map(function(x){return x.id;}):[];
-  // Enregistrer la séance pour que loadPres retrouve le bon état
-  var i=DB.sessions.findIndex(function(s){return s.date===presDate&&s.cren===presCren;});
-  var obj={id:i>=0?DB.sessions[i].id:uid(),date:presDate,cren:presCren,present:ids.slice()};
-  if(i>=0)DB.sessions[i]=obj;else DB.sessions.push(obj);
-  save();
-  loadPres();
 }
-function savePres(){
-  if(!DB.members.length){toast("Aucun adhérent à pointer.");return;}
-  const i=DB.sessions.findIndex(s=>s.date===presDate&&s.cren===presCren);
-  const obj={id:i>=0?DB.sessions[i].id:uid(),date:presDate,cren:presCren,present:[...presSet]};
-  if(i>=0)DB.sessions[i]=obj;else DB.sessions.push(obj);
-  save();renderHist();updPresInfo();toast("Séance enregistrée ("+presSet.size+" présents).");
-  presRecap([...presSet],presDate,'Séance enregistrée');
+function validerSeance(){
+  const ex=sesFind(presDate,presCren);
+  if(!ex||!ex.present.length){toast("Aucun présent : cochez les présents avant de valider.");return;}
+  const go=()=>{
+    sesWrite(presDate,presCren,{validated:true,validatedAt:new Date().toISOString()});
+    presUnlock='';loadPres();renderHist();toast("Séance validée ✔ ("+ex.present.length+" présent"+(ex.present.length>1?"s":"")+").");
+    presRecap(ex.present.slice(),presDate,'Séance validée');
+  };
+  if(sesValidee(ex)&&presUnlock!==presKey()){toast("Séance déjà validée ✔");return;}
+  go();
 }
+function savePres(){validerSeance();}
 function renderHist(){
   const el=document.getElementById('seshist');if(!el)return;
-  const list=DB.sessions.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,12);
+  const all=sesReelles();
+  const cc=document.getElementById('sescount');if(cc)cc.textContent=all.length+' séance'+(all.length>1?'s':'')+' réalisée'+(all.length>1?'s':'')+' cette saison';
+  const list=DB.sessions.slice().sort((a,b)=>b.date.localeCompare(a.date)||a.cren.localeCompare(b.cren)).slice(0,12);
   if(!list.length){el.innerHTML='<p class="muted">Aucune séance enregistrée.</p>';return;}
-  el.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Date</th><th>Créneau</th><th>Présents</th><th></th></tr></thead><tbody>${list.map(s=>`<tr><td><b>${frDate(s.date)}</b></td><td>${esc(s.cren)}</td><td><b style="color:var(--ok)">${s.present.length}</b></td><td><button class="iconbtn" title="Ouvrir" onclick="openSes('${s.date}','${esc(s.cren)}')">✎</button><button class="iconbtn" title="Supprimer" onclick="delSes('${s.id}')">🗑</button></td></tr>`).join("")}</tbody></table></div>`;
+  el.innerHTML=`<div class="tablewrap"><table><thead><tr><th>Date</th><th>Créneau</th><th>Présents</th><th>État</th><th></th></tr></thead><tbody>${list.map(s=>{
+    const na=(s.auto||[]).filter(id=>s.present.includes(id)).length;
+    const etat=!s.present.length?'<span class="muted">vide</span>':sesValidee(s)?'<span style="color:var(--ok);font-weight:700">✔ validée</span>':'<span style="color:#a96a06;font-weight:700">⏳ à valider</span>';
+    return `<tr><td><b>${frDate(s.date)}</b></td><td>${esc(s.cren)}</td><td><b style="color:var(--ok)">${s.present.length}</b>${na?` <span class="muted" style="font-size:12px">(📲 ${na})</span>`:''}</td><td>${etat}</td><td style="white-space:nowrap"><button class="iconbtn" title="Ouvrir" onclick="openSes('${s.date}','${esc(s.cren)}')">✎</button><button class="iconbtn" title="Supprimer" onclick="delSes('${s.id}')">🗑</button></td></tr>`;}).join("")}</tbody></table></div>`;
 }
-function openSes(d,c){presDate=d;presCren=c;document.getElementById('pdate').value=d;document.getElementById('pcren').value=c;loadPres();window.scrollTo({top:0,behavior:'smooth'});}
-function delSes(id){confirmBox("Supprimer cette séance ?","",()=>{DB.sessions=DB.sessions.filter(s=>s.id!==id);save();renderHist();updPresInfo();toast("Séance supprimée.");});}
+function openSes(d,c){presDate=d;presCren=c;const a=document.getElementById('pdate'),b=document.getElementById('pcren');if(a)a.value=d;if(b)b.value=c;loadPres();window.scrollTo({top:0,behavior:'smooth'});}
+/* v2.9.1 : suppression d'une séance protégée par le code de suppression (2025) */
+function delSes(id){
+  const se=DB.sessions.find(s=>s.id===id);if(!se)return;
+  const n=(se.present||[]).length;
+  openModal('Supprimer cette séance ?',`<p style="margin:0 0 10px"><b>${frDate(se.date)}</b> · ${esc(se.cren)}<br><span class="muted">${n} présent${n>1?'s':''} pointé${n>1?'s':''} — ces présences seront effacées.</span></p><div class="field"><label>Code de suppression</label><input id="ds_pin" type="password" inputmode="numeric" autocomplete="off" maxlength="10" style="font-size:22px;letter-spacing:4px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modalOk').click();}"></div><p id="ds_err" style="color:var(--no);font-size:13px;min-height:16px;margin:0"></p>`,()=>{
+    if(v_('ds_pin').trim()!=="2025"){const e=document.getElementById('ds_err');if(e)e.textContent='❌ Code incorrect. La séance n\'est pas supprimée.';const i=document.getElementById('ds_pin');if(i){i.value='';i.focus();}return false;}
+    if(!ROOT.deleteLog)ROOT.deleteLog=[];
+    ROOT.deleteLog.push({type:'seance',seance:se.date,cren:se.cren,presents:n,date:new Date().toISOString(),saison:ROOT.current});
+    DB.sessions=DB.sessions.filter(s=>s.id!==id);save();renderHist();loadPres();toast("Séance supprimée — action enregistrée dans le journal.");return true;
+  });
+  const ok=document.getElementById('modalOk');if(ok){ok.textContent='Supprimer';ok.style.background='var(--no)';}
+  setTimeout(()=>{const i=document.getElementById('ds_pin');if(i)i.focus();},60);
+}
 
 /* =====================  STATISTIQUES  ===================== */
 let statsMode="global", statsSelectedId=null;
@@ -925,12 +1069,14 @@ function pgStats(m){
   const total=DB.members.length;
   const perCat=CATS.map(c=>DB.members.filter(x=>x.cat===c.id).length);
   const paid=DB.members.filter(x=>x.paid===true).length,unpaid=DB.members.filter(x=>!x.paid&&x.paid!=='none').length;
-  const ses=DB.sessions.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);
-  const totSes=DB.sessions.length;
+  const reel=sesReelles();
+  const ses=reel.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(-10);
+  const totSes=reel.length;
+  const parCrenG={};reel.forEach(s=>{const k=s.cren.split("(")[0].trim();parCrenG[k]=(parCrenG[k]||0)+1;});
   window._statsPerCat=perCat;window._statsPaid=paid;window._statsUnpaid=unpaid;
   // Pour les stats : exclure bureau non-compétiteurs et coach
   const membresStats=DB.members.filter(x=>!x.coach&&!(x.bureau&&x.cat!=='competiteurs'));
-  const rate=membresStats.map(x=>({id:x.id,n:x.prenom+" "+x.nom,cat:x.cat,c:DB.sessions.filter(s=>s.present.includes(x.id)).length})).map(o=>({...o,p:totSes?Math.round(o.c/totSes*100):0})).sort((a,b)=>b.p-a.p);
+  const rate=membresStats.map(x=>{const b=bilanPresence(x);return {id:x.id,n:x.prenom+" "+x.nom,cat:x.cat,c:b.presents,t:b.prevues,p:b.taux};}).sort((a,b)=>b.p-a.p||b.c-a.c);
 
   m.innerHTML=
    sectionTitle("📊","Statistiques")+
@@ -948,11 +1094,15 @@ function pgStats(m){
        ${total?barRow("Réglées",paid,total,"var(--ok)")+barRow("En attente",unpaid,total,"var(--no)")+`<div class="legend"><span><i style="background:var(--ok)"></i>${paid} réglées</span><span><i style="background:var(--no)"></i>${unpaid} en attente</span><span>${Math.round(paid/Math.max(total,1)*100)}% à jour</span></div><canvas id="chartCot" width="200" height="200" style="display:block;margin:12px auto 0"></canvas>`:'<p class="muted">Aucun adhérent.</p>'}
      </div>
    </div>
+   <div class="card" style="margin-top:16px"><h3 style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap">📅 Séances réalisées cette saison <span style="font-size:26px;color:var(--blue)">${totSes}</span></h3>
+     ${totSes?Object.entries(parCrenG).sort((a,b)=>b[1]-a[1]).map(e=>barRow(e[0],e[1],Math.max(...Object.values(parCrenG),1),"var(--blue)")).join(""):'<p class="muted">Aucune séance enregistrée.</p>'}
+   </div>
    <div class="card" style="margin-top:16px"><h3>📈 Présence — 10 dernières séances</h3>
      ${ses.length?ses.map(s=>barRow(frDate(s.date)+" — "+s.cren.split("(")[0].trim(),s.present.length,Math.max(...ses.map(x=>x.present.length),1),"var(--blue)")).join(""):'<p class="muted">Aucune séance enregistrée.</p>'}
    </div>
-   <div class="card" style="margin-top:16px"><h3>🏆 Taux de présence — Classement <span class="muted" style="font-weight:400">(${totSes} séance${totSes>1?'s':''})</span></h3>
-     ${rate.length&&totSes?rate.map(o=>`<div class="bar" onclick="statsMode='individuel';statsSelectedId='${o.id}';pgStats(document.getElementById('main'))" style="cursor:pointer"><div class="lab">${esc(o.n)}</div><div class="track"><div class="fill" style="width:${o.p}%;background:${o.p>=66?"var(--ok)":o.p>=33?"var(--orange)":"var(--no)"}"></div></div><div class="val">${o.p}%</div></div>`).join(""):'<p class="muted">Pas encore de données.</p>'}
+   <div class="card" style="margin-top:16px"><h3>🏆 Taux de présence — Classement <span class="muted" style="font-weight:400">(${totSes} séance${totSes>1?'s':''} réalisée${totSes>1?'s':''})</span></h3>
+     <p class="muted" style="font-size:12.5px;margin-top:-4px">Pour chacun, seules comptent les séances <b>prévues pour lui</b> : depuis son inscription, sur les créneaux de son groupe (Jeunes 8-11 ans : vendredi 18h · tous les autres : lundi, mercredi, vendredi 19h). Ados 12-17 ans : un mercredi veille d'école est facultatif (absent = non compté). Calendrier scolaire de La Réunion : ${CAL.info()}.</p>
+     ${rate.length&&totSes?rate.map(o=>`<div class="bar" onclick="statsMode='individuel';statsSelectedId='${o.id}';pgStats(document.getElementById('main'))" style="cursor:pointer"><div class="lab">${esc(o.n)}</div><div class="track"><div class="fill" style="width:${o.p}%;background:${o.p>=66?"var(--ok)":o.p>=33?"var(--orange)":"var(--no)"}"></div></div><div class="val" style="width:auto;min-width:86px">${o.c}/${o.t} · ${o.p}%</div></div>`).join(""):'<p class="muted">Pas encore de données.</p>'}
    </div>` : `
    <div class="row" style="margin-bottom:16px">
      <div class="card" style="flex:1">
@@ -999,10 +1149,11 @@ function renderStatsIndividuel(){
 }
 function renderStatsIndividuelHTML(id){
   const x=DB.members.find(m=>m.id===id);if(!x)return'';
-  const totSes=DB.sessions.length;
-  const presences=DB.sessions.filter(s=>s.present.includes(id));
-  const taux=totSes?Math.round(presences.length/totSes*100):0;
-  const parCren={};DB.sessions.forEach(s=>{if(s.present.includes(id)){parCren[s.cren]=(parCren[s.cren]||0)+1;}});
+  const totSes=sesReelles().length;
+  const bil=bilanPresence(x);
+  const presences=sesReelles().filter(s=>s.present.includes(id));
+  const taux=bil.taux;
+  const parCren={};presences.forEach(s=>{parCren[s.cren]=(parCren[s.cren]||0)+1;});
   const dernSes=presences.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
   const tauxCol=taux>=66?'var(--ok)':taux>=33?'var(--orange)':'var(--no)';
   const cotisCol=x.paid==='none'?'var(--blue)':x.paid===true?'var(--ok)':'var(--no)';
@@ -1018,7 +1169,10 @@ function renderStatsIndividuelHTML(id){
     '<div class="card" style="flex:1;min-width:260px">'+
       '<h3>📊 Présence globale</h3>'+
       '<div style="font-size:40px;font-weight:800;color:'+tauxCol+';text-align:center;padding:10px 0">'+taux+'%</div>'+
-      '<p style="text-align:center;color:var(--grey)">'+presences.length+' présence'+(presences.length>1?'s':'')+' sur '+totSes+' séance'+(totSes>1?'s':'')+'</p>'+
+      '<p style="text-align:center;color:var(--deep);font-size:16px;margin:0"><b>'+bil.presents+'</b> séance'+(bil.presents>1?'s':'')+' sur <b>'+bil.prevues+'</b> prévue'+(bil.prevues>1?'s':'')+' pour '+(x.prenom?esc(x.prenom):'lui')+'</p>'+
+      '<p style="text-align:center;color:var(--grey);font-size:13px;margin:4px 0 0">Absences comptées : '+bil.absences+' · Séances réalisées par le club cette saison : '+totSes+'</p>'+
+      (bil.facultatifs?'<p style="text-align:center;color:var(--grey);font-size:13px;margin:4px 0 0">Mercredis facultatifs (ado, école le lendemain) non comptés : '+bil.facultatifs+'</p>':'')+
+      (x.inscrit?'<p style="text-align:center;color:var(--grey);font-size:12px;margin:4px 0 0">Comptage depuis son inscription ('+frDate(x.inscrit)+')</p>':'')+
       (Object.keys(parCren).length?'<h3 style="margin-top:12px;font-size:14px">Par créneau</h3>'+Object.entries(parCren).sort((a,b)=>b[1]-a[1]).map(function(e){return barRow(e[0].split("(")[0].trim(),e[1],Math.max.apply(null,Object.values(parCren)),"var(--blue)");}).join(''):'') +
     '</div>'+
   '</div>'+
@@ -1873,8 +2027,8 @@ function pgData(m){
      <h3>📋 Journal des suppressions</h3>
      ${(ROOT.deleteLog&&ROOT.deleteLog.length)
        ? `<p class="muted" style="margin-bottom:10px">${ROOT.deleteLog.length} suppression(s) enregistrée(s)</p>
-         <div class="tablewrap"><table><thead><tr><th>Date & heure</th><th>Adhérent</th><th>N°</th><th>Catégorie</th><th>Saison</th></tr></thead><tbody>
-         ${[...ROOT.deleteLog].reverse().map(e=>`<tr><td style="white-space:nowrap">${new Date(e.date).toLocaleString('fr-FR')}</td><td><b>${esc(e.prenom)} ${esc(e.nom)}</b></td><td>${esc(e.num||'—')}</td><td>${esc(e.cat||'—')}</td><td>${esc(e.saison||'—')}</td></tr>`).join('')}
+         <div class="tablewrap"><table><thead><tr><th>Date & heure</th><th>Adhérent / séance</th><th>N°</th><th>Catégorie</th><th>Saison</th></tr></thead><tbody>
+         ${[...ROOT.deleteLog].reverse().map(e=>`<tr><td style="white-space:nowrap">${new Date(e.date).toLocaleString('fr-FR')}</td><td>${e.type==='seance'?`<b>Séance du ${frDate(e.seance)}</b> · ${esc(e.cren||'')} (${e.presents||0} présent${(e.presents||0)>1?'s':''})`:`<b>${esc(e.prenom)} ${esc(e.nom)}</b>`}</td><td>${e.type==='seance'?'—':esc(e.num||'—')}</td><td>${e.type==='seance'?'Séance':esc(e.cat||'—')}</td><td>${esc(e.saison||'—')}</td></tr>`).join('')}
          </tbody></table></div>
          <button class="btn warn sm" style="margin-top:10px" onclick="clearDeleteLog()">Effacer le journal</button>`
        : '<p class="muted">Aucune suppression enregistrée.</p>'}
@@ -1957,43 +2111,46 @@ async function importPDF(inp){
 }
 
 /* ===================== POINTAGE (BORNE) ===================== */
-/* ===================== MODE BORNE (v2.9) =====================
+/* ===================== MODE BORNE (v2.9, sécurisé v2.10) =====================
    L'appareil du club est confié aux adhérents pour qu'ils pointent eux-mêmes :
    seul l'écran de pointage est visible (pas de menus, pas d'informations privées).
+   Pour se pointer : toucher son nom → vérifier son nom affiché en gros → code du jour
+   + jour et mois de naissance (4 chiffres). 3 erreurs de date → bloqué, voir le coach.
    Le mode reste actif même si la page est rechargée. Sortie avec le code du coach. */
 const BORNE_PIN="2025";
-let borneSearch="";
+let borneSearch="",ptDate=today(),ptCren=CREN[0],ptCode="",ptOpen=false,ptEssais={};
+function genCode(){return ""+Math.floor(1000+Math.random()*9000);}
 function borneOn(){try{return localStorage.getItem('adn_borne')==='1';}catch(e){return false;}}
 function borneCfg(){try{return JSON.parse(localStorage.getItem('adn_borne_cfg')||'{}')||{};}catch(e){return {};}}
+function v_(id){const e=document.getElementById(id);return e?e.value:'';}
+function ddnJJMM(x){if(!x||!x.ddn||!/^\d{4}-\d{2}-\d{2}$/.test(x.ddn))return '';return x.ddn.slice(8,10)+x.ddn.slice(5,7);}
 function startBorne(){
-  if(!ptCode)ptCode=genCode();
+  ptCode=genCode();
   openModal('🔒 Passer en mode borne',`
-    <p class="muted" style="margin-top:0">L'appareil n'affichera plus que la liste de pointage : les adhérents touchent leur nom puis tapent le code du jour. Les menus, les fiches et la compta deviennent inaccessibles jusqu'à ce que vous quittiez le mode borne avec votre code.</p>
+    <p class="muted" style="margin-top:0">L'appareil n'affichera plus que la liste de pointage. Chaque adhérent touche son nom, vérifie qu'il s'agit bien de lui, puis tape le <b>code du jour</b> et son <b>jour et mois de naissance</b> (4 chiffres, ex. 1503 pour le 15 mars). Les menus, les fiches et la compta deviennent inaccessibles jusqu'à ce que vous quittiez le mode borne avec votre code.</p>
     <div class="grid2">
-      <div class="field"><label>Date de la séance</label><input type="date" id="bo_date" value="${ptDate||today()}"></div>
-      <div class="field"><label>Créneau</label><select id="bo_cren">${CREN.map(c=>`<option ${c===ptCren?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div class="field"><label>Date de la séance</label><input type="date" id="bo_date" value="${presDate||today()}"></div>
+      <div class="field"><label>Créneau</label><select id="bo_cren">${CREN.map(c=>`<option ${c===presCren?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
     </div>
-    <div class="note" style="text-align:center;font-size:14px">Code du jour à donner aux adhérents (tableau, oral…) :<br><b style="font-size:30px;letter-spacing:5px;color:var(--dpink)">${esc(ptCode)}</b></div>
-    <p class="muted" style="font-size:12px;margin-bottom:0">Pour quitter le mode borne : bouton en bas de l'écran + code du coach.</p>`,()=>{
-      ptDate=v_('bo_date')||today();ptCren=v_('bo_cren');
-      const keep=ptCode;loadPt();if(!ptCode)ptCode=keep;
-      ptOpen=true;savePtLive();
-      try{localStorage.setItem('adn_borne_cfg',JSON.stringify({date:ptDate,cren:ptCren}));localStorage.setItem('adn_borne','1');}catch(e){}
+    <div class="note" style="text-align:center;font-size:14px">Code du jour à donner aux adhérents (tableau, oral…) :<br><b id="bo_code" style="font-size:30px;letter-spacing:5px;color:var(--dpink)">${esc(ptCode)}</b></div>
+    <p class="muted" style="font-size:12px;margin-bottom:0">Pour quitter le mode borne : bouton en bas de l'écran + code du coach. Ensuite, vérifiez et validez la séance.</p>`,()=>{
+      ptDate=v_('bo_date')||today();ptCren=v_('bo_cren')||CREN[0];ptOpen=true;ptEssais={};
+      try{localStorage.setItem('adn_borne_cfg',JSON.stringify({date:ptDate,cren:ptCren,code:ptCode}));localStorage.setItem('adn_borne','1');}catch(e){}
       borneSearch='';CUR='presence';closeModal();render();window.scrollTo({top:0});
       toast('Mode borne activé 🔒');return true;
     });
   const ok=document.getElementById('modalOk');if(ok)ok.textContent='🔒 Activer le mode borne';
 }
-function v_(id){const e=document.getElementById(id);return e?e.value:'';}
 function pgBorne(m){
   const c=borneCfg();
-  if(c.date&&(ptDate!==c.date||ptCren!==c.cren)){ptDate=c.date;ptCren=c.cren||ptCren;loadPt();}
-  else if(!ptAuto.size&&!ptValid.size)loadPt();
+  if(c.date){ptDate=c.date;ptCren=normCren(c.cren||ptCren);}
+  if(c.code)ptCode=c.code;else{const ex=sesFind(ptDate,ptCren);if(ex&&ex.code)ptCode=ex.code;}
+  if(!ptCode){ptCode=genCode();try{localStorage.setItem('adn_borne_cfg',JSON.stringify({date:ptDate,cren:ptCren,code:ptCode}));}catch(e){}}
   ptOpen=true;
   m.innerHTML=`<div class="borne-wrap">
     <div class="borne-head"><div style="font-size:40px">🥊</div><h2>Pointage de la séance</h2>
       <div class="borne-sub">${frDate(ptDate)} · ${esc(ptCren)}</div>
-      <p>Touchez votre nom, puis tapez le <b>code du jour</b> donné par le coach.</p>
+      <p>Touchez <b>votre</b> nom, puis tapez le <b>code du jour</b> et votre <b>jour et mois de naissance</b>.</p>
       <input class="search" id="borneq" placeholder="🔎 Chercher mon nom…" value="${esc(borneSearch)}" oninput="borneSearch=this.value;renderBorneList()" style="max-width:420px;width:100%;font-size:16px;padding:12px">
       <div class="borne-count" id="bornecount"></div>
     </div>
@@ -2004,89 +2161,79 @@ function pgBorne(m){
 }
 function renderBorneList(){
   const el=document.getElementById('bornelist');if(!el)return;
+  const ex=sesFind(ptDate,ptCren);const pres=new Set(ex?ex.present:[]);
   const q=(borneSearch||'').trim().toLowerCase();
-  const mem=members_sorted().filter(x=>!q||((x.prenom||'')+' '+(x.nom||'')).toLowerCase().includes(q));
-  el.innerHTML=mem.length?mem.map(x=>`<div class="pres-item ${ptAuto.has(x.id)?'on':''}" onclick="ptTap('${x.id}')"><span class="dot">${ptAuto.has(x.id)?'✔':''}</span><span class="nm">${esc(x.prenom)} ${esc(x.nom)}</span></div>`).join(''):'<div class="empty" style="grid-column:1/-1">Aucun nom trouvé.</div>';
-  const cc=document.getElementById('bornecount');if(cc)cc.textContent=ptAuto.size+' pointé'+(ptAuto.size>1?'s':'');
+  const mem=presMembres().filter(x=>!q||((x.prenom||'')+' '+(x.nom||'')).toLowerCase().includes(q));
+  el.innerHTML=mem.length?mem.map(x=>`<div class="pres-item ${pres.has(x.id)?'on':''}" onclick="ptTap('${x.id}')"><span class="dot">${pres.has(x.id)?'✔':''}</span><span class="nm">${esc(x.prenom)} ${esc(x.nom)}</span></div>`).join(''):'<div class="empty" style="grid-column:1/-1">Aucun nom trouvé.</div>';
+  const cc=document.getElementById('bornecount');if(cc)cc.textContent=pres.size+' pointé'+(pres.size>1?'s':'');
+}
+function ptTap(id){
+  if(!borneOn()||!ptOpen){toast("Le pointage est fermé. Le coach doit l'ouvrir.");return;}
+  const x=DB.members.find(m=>m.id===id);if(!x)return;
+  const ex=sesFind(ptDate,ptCren);
+  if(ex&&ex.present.includes(id)){toast("Déjà pointé ✔");return;}
+  if((ptEssais[id]||0)>=3){ptCoach(id);return;}
+  const jjmm=ddnJJMM(x);
+  const root=document.getElementById('modalRoot');
+  root.innerHTML=`<div class="overlay"><div class="modal" style="max-width:420px">
+    <header style="background:var(--blue)"><b>Pointage</b></header>
+    <div class="body" style="text-align:center;padding:20px 18px">
+      <div style="font-size:15px;color:var(--grey)">Vous êtes bien :</div>
+      <div style="font-size:26px;font-weight:800;color:var(--deep);margin:4px 0 14px;line-height:1.2">${esc(x.prenom)} ${esc((x.nom||'').toUpperCase())} ?</div>
+      <div class="field" style="text-align:left"><label>Code du jour (donné par le coach)</label><input id="ptcodein" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••" style="font-size:22px;letter-spacing:4px;text-align:center"></div>
+      ${jjmm?`<div class="field" style="text-align:left;margin-top:8px"><label>Votre jour et mois de naissance (4 chiffres, ex. 1503 pour le 15 mars)</label><input id="ptddnin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="JJMM" style="font-size:22px;letter-spacing:4px;text-align:center"></div>`:''}
+      <p id="pt_err" style="color:var(--no);font-size:14px;min-height:18px;margin:8px 0 0"></p>
+    </div>
+    <div class="foot" style="justify-content:space-between">
+      <button class="btn warn" style="font-size:15px;padding:12px 16px" onclick="closeModal()">✖ Ce n'est pas moi</button>
+      <button class="btn ok" id="modalOk" style="font-size:15px;padding:12px 16px">✔ C'est moi, je pointe</button>
+    </div>
+  </div></div>`;
+  const err=t=>{const e=document.getElementById('pt_err');if(e)e.textContent=t;};
+  const enter=e=>{if(e.key==='Enter'){e.preventDefault();document.getElementById('modalOk').click();}};
+  ['ptcodein','ptddnin'].forEach(i=>{const el=document.getElementById(i);if(el)el.addEventListener('keydown',enter);});
+  document.getElementById('modalOk').onclick=()=>{
+    const code=v_('ptcodein').trim();
+    if(code!==ptCode){err("❌ Code du jour incorrect.");const i=document.getElementById('ptcodein');if(i){i.value='';i.focus();}return;}
+    if(jjmm){
+      const d=v_('ptddnin').replace(/\D/g,'');
+      if(d!==jjmm){
+        ptEssais[id]=(ptEssais[id]||0)+1;
+        if(ptEssais[id]>=3){closeModal();ptCoach(id);return;}
+        err("❌ Date de naissance incorrecte ("+(3-ptEssais[id])+" essai"+(3-ptEssais[id]>1?'s':'')+" restant"+(3-ptEssais[id]>1?'s':'')+").");
+        const i=document.getElementById('ptddnin');if(i){i.value='';i.focus();}return;
+      }
+    }
+    const cur=sesFind(ptDate,ptCren);
+    const p=new Set(cur?cur.present:[]),a=new Set(cur&&cur.auto?cur.auto:[]);p.add(id);a.add(id);
+    sesWrite(ptDate,ptCren,{present:[...p],auto:[...a],validated:false,code:ptCode});
+    ptEssais[id]=0;closeModal();borneSearch='';const q=document.getElementById('borneq');if(q)q.value='';
+    renderBorneList();toast("Présence enregistrée ✔ Bon entraînement "+(x.prenom||'')+" !");
+  };
+  setTimeout(()=>{const i=document.getElementById('ptcodein');if(i)i.focus();},60);
+}
+/* v2.10 : nom bloqué après 3 erreurs → le coach peut le pointer avec son code, sans quitter la borne */
+function ptCoach(id){
+  const x=DB.members.find(m=>m.id===id);if(!x)return;
+  openModal('⛔ Trop d\'erreurs',`<p style="margin-top:0;text-align:center">Trop d'erreurs de date de naissance pour<br><b style="font-size:20px;color:var(--deep)">${esc(x.prenom)} ${esc((x.nom||'').toUpperCase())}</b></p><p class="muted" style="text-align:center;margin:0 0 10px">Allez voir le coach.</p><div class="field"><label>Code du coach (pointer cet adhérent)</label><input id="pc_pin" type="password" inputmode="numeric" autocomplete="off" maxlength="10" style="font-size:22px;letter-spacing:4px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modalOk').click();}"></div><p id="pc_err" style="color:var(--no);font-size:13px;min-height:16px;margin:0"></p>`,()=>{
+    if(v_('pc_pin').trim()!==BORNE_PIN){const e=document.getElementById('pc_err');if(e)e.textContent='❌ Code incorrect.';const i=document.getElementById('pc_pin');if(i){i.value='';i.focus();}return false;}
+    const cur=sesFind(ptDate,ptCren);const p=new Set(cur?cur.present:[]);p.add(id);
+    sesWrite(ptDate,ptCren,{present:[...p],validated:false,code:ptCode});
+    ptEssais[id]=0;closeModal();renderBorneList();toast("Présence enregistrée par le coach ✔");return true;
+  });
+  const ok=document.getElementById('modalOk');if(ok)ok.textContent='✔ Pointer par le coach';
 }
 function quitBorne(){
-  openModal('Quitter le mode borne',`<div class="field"><label>Code du coach</label><input id="bo_pin" type="password" inputmode="numeric" autocomplete="off" style="font-size:22px;letter-spacing:4px;text-align:center"></div><p id="bo_err" style="color:var(--no);font-size:13px;min-height:16px;margin:0"></p>`,()=>{
+  openModal('Quitter le mode borne',`<div class="field"><label>Code du coach</label><input id="bo_pin" type="password" inputmode="numeric" autocomplete="off" style="font-size:22px;letter-spacing:4px;text-align:center" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('modalOk').click();}"></div><p id="bo_err" style="color:var(--no);font-size:13px;min-height:16px;margin:0"></p>`,()=>{
     if(v_('bo_pin').trim()!==BORNE_PIN){const e=document.getElementById('bo_err');if(e)e.textContent='❌ Code incorrect.';return false;}
-    try{localStorage.removeItem('adn_borne');}catch(e){}
-    ptOpen=false;closeModal();CUR='presence';renderNav();render();
-    toast('Mode borne désactivé. Pensez à valider la séance.');return true;
+    try{localStorage.removeItem('adn_borne');localStorage.removeItem('adn_borne_cfg');}catch(e){}
+    ptOpen=false;presDate=ptDate;presCren=ptCren;closeModal();CUR='presence';renderNav();render();
+    toast('Mode borne désactivé. Vérifiez la liste puis validez la séance.');return true;
   });
   const ok=document.getElementById('modalOk');if(ok)ok.textContent='Quitter';
   setTimeout(()=>{const i=document.getElementById('bo_pin');if(i)i.focus();},60);
 }
-
-let ptDate=today(), ptCren=CREN[0], ptCode="", ptAuto=new Set(), ptValid=new Set(), ptOpen=false;
-function genCode(){return ""+Math.floor(1000+Math.random()*9000);}
-function loadPt(){
-  const ex=DB.sessions.find(s=>s.date===ptDate&&s.cren===ptCren);
-  ptAuto=new Set(ex&&ex.auto?ex.auto:[]);
-  ptValid=new Set(ex?ex.present:[]);
-  if(ex&&ex.code)ptCode=ex.code;
-}
-function ptReload(){loadPt();render();}
 function members_sorted(){return DB.members.slice().sort((a,b)=>(a.nom||'').localeCompare(b.nom||''));}
-function pgPointage(m){
-  if(!ptCode)ptCode=genCode();
-  loadPt();
-  m.innerHTML=
-   sectionTitle("📲","Pointage (borne)")+
-   `<div class="card">
-     <div class="row">
-       <div class="field" style="flex:1;min-width:150px"><label>Date</label><input type="date" id="ptd" value="${ptDate}" onchange="ptDate=this.value;ptReload()"></div>
-       <div class="field" style="flex:2;min-width:220px"><label>Créneau</label><select id="ptc" onchange="ptCren=this.value;ptReload()">${CREN.map(c=>`<option ${c===ptCren?'selected':''}>${c}</option>`).join("")}</select></div>
-       <div class="field" style="flex:none;text-align:center"><label>Code du jour</label><div style="display:flex;gap:8px;align-items:center"><b style="font-size:24px;letter-spacing:3px;color:var(--dpink)">${ptCode}</b><button class="btn o sm" title="Nouveau code" onclick="ptCode=genCode();render()">↻</button></div></div>
-     </div>
-     <p class="muted" style="margin:4px 0 0">Affichez ce code. Chaque boxeur touche son nom puis saisit le code pour se déclarer présent. <b id="ptcount"></b></p>
-     <div style="margin:10px 0"><button class="btn ${ptOpen?'warn':'ok'}" onclick="ptOpen=!ptOpen;render()">${ptOpen?'■ Fermer le pointage':'▶ Ouvrir le pointage'}</button></div>
-     <div class="pres-list" id="ptlist"></div>
-   </div>
-   <div class="card" style="margin-top:16px">
-     <h3>Validation par le coach</h3>
-     <p class="muted">Avant ou après le cours, vérifiez la liste, ajustez si besoin, puis enregistrez le nombre réel de présents.</p>
-     <p><b id="ptsum"></b></p>
-     <div class="pres-list" id="ptvlist"></div>
-     <div style="margin-top:12px"><button class="btn ok" onclick="ptSave()">✔ Valider et enregistrer la séance</button></div>
-   </div>`;
-  renderPtList();renderPtValid();
-}
-function renderPtList(){
-  const el=document.getElementById('ptlist');if(!el)return;const mem=members_sorted();
-  if(!mem.length){el.innerHTML='<div class="empty" style="grid-column:1/-1">Ajoutez des adhérents.</div>';}
-  else el.innerHTML=mem.map(x=>`<div class="pres-item ${ptAuto.has(x.id)?'on':''}" onclick="ptTap('${x.id}')"><span class="dot">${ptAuto.has(x.id)?'✔':''}</span><span class="nm">${esc(x.prenom)} ${esc(x.nom)}</span></div>`).join("");
-  const cc=document.getElementById('ptcount');if(cc)cc.textContent="· "+ptAuto.size+" pointé"+(ptAuto.size>1?"s":"");
-}
-function ptTap(id){
-  if(!ptOpen){toast("Le pointage est fermé. Le coach doit l'ouvrir.");return;}
-  if(ptAuto.has(id)){toast("Déjà pointé.");return;}
-  openModal("Code du jour",`<div class="field"><label>Saisissez le code affiché</label><input id="ptcodein" inputmode="numeric" autocomplete="off" placeholder="••••" style="font-size:22px;letter-spacing:4px;text-align:center"></div>`,()=>{
-    if(val('ptcodein').trim()===ptCode){ptAuto.add(id);ptValid.add(id);savePtLive();renderPtList();renderPtValid();renderBorneList();toast("Présence enregistrée ✔");return true;}
-    toast("Code incorrect.");return false;
-  });
-  setTimeout(()=>{const i=document.getElementById('ptcodein');if(i)i.focus();},60);
-}
-function savePtLive(){
-  const i=DB.sessions.findIndex(s=>s.date===ptDate&&s.cren===ptCren);
-  const obj={id:i>=0?DB.sessions[i].id:uid(),date:ptDate,cren:ptCren,present:[...ptValid],auto:[...ptAuto],validated:i>=0?(DB.sessions[i].validated||false):false,code:ptCode};
-  if(i>=0)DB.sessions[i]=obj;else DB.sessions.push(obj);save();
-}
-function renderPtValid(){
-  const el=document.getElementById('ptvlist');if(!el)return;const mem=members_sorted();
-  el.innerHTML=mem.length?mem.map(x=>`<div class="pres-item ${ptValid.has(x.id)?'on':''}" onclick="ptToggleV('${x.id}')"><span class="dot">${ptValid.has(x.id)?'✔':''}</span><div style="flex:1"><span class="nm">${esc(x.prenom)} ${esc(x.nom)}</span>${dueTag(x,ptDate)}</div></div>`).join(""):'';
-  const s=document.getElementById('ptsum');if(s)s.textContent="Auto-pointés : "+ptAuto.size+"   ·   Validés (présents réels) : "+ptValid.size;
-}
-function ptToggleV(id){if(ptValid.has(id))ptValid.delete(id);else ptValid.add(id);renderPtValid();}
-function ptSave(){
-  if(!DB.members.length){toast("Aucun adhérent.");return;}
-  const i=DB.sessions.findIndex(s=>s.date===ptDate&&s.cren===ptCren);
-  const obj={id:i>=0?DB.sessions[i].id:uid(),date:ptDate,cren:ptCren,present:[...ptValid],auto:[...ptAuto],validated:true,code:ptCode};
-  if(i>=0)DB.sessions[i]=obj;else DB.sessions.push(obj);save();toast("Séance validée : "+ptValid.size+" présents.");
-  presRecap([...ptValid],ptDate,'Séance validée');
-}
 
 /* ===================== MUSIQUE ===================== */
 let musTracks=[], musIdx=-1;
@@ -3606,6 +3753,6 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.service
   z-index:9999;
   pointer-events:none;
   font-family:monospace;
-">v2.9 — Décembre 2026 (mode borne + cotisations au pointage)</div>
+">v2.10 — Décembre 2026 (présence simplifiée, séances comptées, calendrier scolaire)</div>
 </body>
 </html>
